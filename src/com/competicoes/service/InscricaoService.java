@@ -4,10 +4,14 @@ import com.competicoes.dao.InscricaoDAO;
 import com.competicoes.exception.RegraNegocioException;
 import com.competicoes.model.Competicao;
 import com.competicoes.model.Inscricao;
+import com.competicoes.model.MetodoPagamento;
 import com.competicoes.model.StatusCompeticao;
+import com.competicoes.model.StatusInscricao;
+import com.competicoes.model.StatusPagamento;
 import com.competicoes.model.TipoReserva;
 import com.competicoes.model.Usuario;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,15 +22,21 @@ public class InscricaoService {
     private final InscricaoDAO inscricaoDAO;
     private final UsuarioService usuarioService;
     private final CompeticaoService competicaoService;
+    private final MetodoPagamentoService metodoPagamentoService;
+    private final LogEmailService logEmailService;
 
     public InscricaoService(
             InscricaoDAO inscricaoDAO,
             UsuarioService usuarioService,
-            CompeticaoService competicaoService
+            CompeticaoService competicaoService,
+            MetodoPagamentoService metodoPagamentoService,
+            LogEmailService logEmailService
     ) {
         this.inscricaoDAO = inscricaoDAO;
         this.usuarioService = usuarioService;
         this.competicaoService = competicaoService;
+        this.metodoPagamentoService = metodoPagamentoService;
+        this.logEmailService = logEmailService;
     }
 
     public List<Inscricao> listarPorUsuario(int usuarioId) {
@@ -34,51 +44,111 @@ public class InscricaoService {
         return inscricaoDAO.listarPorUsuario(usuarioId);
     }
 
-    public Inscricao reservar(int usuarioId, int competicaoId, TipoReserva tipoReserva, String observacao) {
+    public List<Inscricao> listarInscritosPorCompeticao(int adminUsuarioId, int competicaoId) {
+        usuarioService.exigirAdmin(adminUsuarioId);
+        competicaoService.buscarPorId(competicaoId);
+        return inscricaoDAO.listarPorCompeticao(competicaoId);
+    }
+
+    public Inscricao reservar(
+            int usuarioId,
+            int competicaoId,
+            TipoReserva tipoReserva,
+            int metodoPagamentoId,
+            String observacao
+    ) {
         Usuario usuario = usuarioService.buscarPorId(usuarioId);
         Competicao competicao = competicaoService.buscarPorId(competicaoId);
 
         if (competicao.getStatus() == StatusCompeticao.ENCERRADA) {
-            throw new RegraNegocioException("Inscrições encerradas para esta competição.");
+            throw new RegraNegocioException("Inscrições encerradas para esta corrida.");
         }
 
         TipoReserva tipo = tipoReserva != null ? tipoReserva : TipoReserva.PRE_ACESSO;
-        if (tipo == TipoReserva.PRE_ACESSO && !competicao.estaEmJanelaPreAcesso(LocalDateTime.now())
-                && competicao.getStatus() == StatusCompeticao.INSCRICOES_ABERTAS) {
-            tipo = TipoReserva.DIRETA;
+        boolean gratuita = competicao.getTaxaInscricao().compareTo(BigDecimal.ZERO) <= 0;
+
+        String metodoResumo = "A definir na confirmação";
+        StatusPagamento statusPagamento = gratuita ? StatusPagamento.ISENTO : StatusPagamento.PENDENTE;
+
+        if (tipo == TipoReserva.DIRETA) {
+            if (gratuita) {
+                metodoResumo = "Inscrição Gratuita";
+                statusPagamento = StatusPagamento.ISENTO;
+            } else {
+                metodoResumo = resolverMetodoPagamento(usuarioId, metodoPagamentoId);
+                statusPagamento = StatusPagamento.PAGO;
+            }
         }
 
-        if (tipo == TipoReserva.DIRETA && competicao.getStatus() == StatusCompeticao.PRE_ACESSO
-                && !usuario.podeAcessarPreVenda()) {
-            throw new RegraNegocioException(
-                    "Esta competição está em janela de pré-acesso. Faça uma pré-reserva de vaga ou utilize um perfil VIP/Organizador."
-            );
-        }
-
-        String prefixo = tipo == TipoReserva.PRE_ACESSO ? "PRE" : "INS";
+        String prefixo = tipo == TipoReserva.PRE_ACESSO ? "PRE" : "RP";
         String codigo = gerarCodigoReserva(prefixo);
         LocalDateTime expiraEm = tipo == TipoReserva.PRE_ACESSO
                 ? LocalDateTime.now().plusDays(3)
                 : null;
 
-        return inscricaoDAO.registrarReservaTransacional(
+        Inscricao criada = inscricaoDAO.registrarReservaTransacional(
                 usuarioId,
                 competicaoId,
                 tipo,
                 codigo,
+                metodoResumo,
+                statusPagamento,
                 observacao != null ? observacao.trim() : "",
                 expiraEm
         );
+
+        if (criada.getStatus() == StatusInscricao.PRE_RESERVADA) {
+            logEmailService.registrarSeAtivo(
+                    usuario,
+                    "PRE_ACESSO",
+                    "Pré-reserva garantida " + criada.getCodigoReserva(),
+                    "Sua vaga de pré-acesso em " + competicao.getTitulo() + " foi reservada até " + criada.getExpiraEm() + "."
+            );
+        } else if (criada.getStatus() == StatusInscricao.CONFIRMADA) {
+            logEmailService.registrarSeAtivo(
+                    usuario,
+                    "CONFIRMACAO",
+                    "Inscrição confirmada " + criada.getCodigoReserva(),
+                    "Sua inscrição em " + competicao.getTitulo() + " está confirmada (" + criada.getMetodoPagamento() + ")."
+            );
+        }
+        return criada;
     }
 
-    public Inscricao confirmarPreReserva(int inscricaoId, int usuarioId) {
-        usuarioService.buscarPorId(usuarioId);
-        return inscricaoDAO.confirmarPreReserva(inscricaoId, usuarioId);
+    public Inscricao confirmarPreReserva(int inscricaoId, int usuarioId, int metodoPagamentoId) {
+        Usuario usuario = usuarioService.buscarPorId(usuarioId);
+        Inscricao existente = inscricaoDAO.buscarPorIdComCompeticao(inscricaoId);
+        Competicao comp = existente.getCompeticao();
+        boolean gratuita = comp.getTaxaInscricao().compareTo(BigDecimal.ZERO) <= 0;
+
+        String metodoResumo = gratuita ? "Inscrição Gratuita" : resolverMetodoPagamento(usuarioId, metodoPagamentoId);
+        StatusPagamento statusPgto = gratuita ? StatusPagamento.ISENTO : StatusPagamento.PAGO;
+
+        Inscricao confirmada = inscricaoDAO.confirmarPreReserva(inscricaoId, usuarioId, metodoResumo, statusPgto);
+        logEmailService.registrarSeAtivo(
+                usuario,
+                "CONFIRMACAO",
+                "Inscrição confirmada " + confirmada.getCodigoReserva(),
+                "Pré-reserva convertida em inscrição definitiva para " + comp.getTitulo() + " (" + metodoResumo + ")."
+        );
+        return confirmada;
     }
 
     public Inscricao cancelar(int inscricaoId, int usuarioId) {
-        usuarioService.buscarPorId(usuarioId);
-        return inscricaoDAO.cancelarReserva(inscricaoId, usuarioId);
+        Usuario usuario = usuarioService.buscarPorId(usuarioId);
+        return inscricaoDAO.cancelarReserva(inscricaoId, usuarioId, usuario.isAdministrador());
+    }
+
+    private String resolverMetodoPagamento(int usuarioId, int metodoPagamentoId) {
+        if (metodoPagamentoId > 0) {
+            MetodoPagamento metodo = metodoPagamentoService.buscarDoUsuario(usuarioId, metodoPagamentoId);
+            return metodo.resumoFormatado();
+        }
+        List<MetodoPagamento> metodos = metodoPagamentoService.listarPorUsuario(usuarioId);
+        if (metodos.isEmpty()) {
+            throw new RegraNegocioException("Cadastre um método de pagamento no seu perfil antes de confirmar uma corrida paga.");
+        }
+        return metodos.get(0).resumoFormatado();
     }
 
     private String gerarCodigoReserva(String prefixo) {
