@@ -65,21 +65,25 @@ O script também insere três contas, formas de pagamento, seis corridas, desejo
 
 1. Confirme que o MySQL 8.4 está instalado em `C:\Program Files\MySQL\MySQL Server 8.4`.
 2. Dê duplo clique em `run.bat`.
-3. O script inicia o MySQL local se necessário, compila o Java, abre o navegador e sobe o servidor em `http://localhost:8080`.
+3. Na primeira execução, o script prepara a pasta `%USERPROFILE%\mysql84-data`, inicia o MySQL, cria o banco `runpass` a partir de `database/schema.sql`, compila o Java, abre o navegador e sobe o servidor em `http://localhost:8080`.
+
+Se o seu MySQL já roda como serviço do Windows ou usa senha no root, importe `database/schema.sql` pelo Workbench e ajuste `config/database.properties` antes de usar o `run.bat`.
 
 ### Passo a passo manual
 
 1. Abra o MySQL Workbench e conecte em `127.0.0.1:3306`.
 2. Execute `database/schema.sql` por completo. Isso recria o banco `runpass` com os dados iniciais.
 3. Se o seu MySQL usar outra porta, usuário ou senha, ajuste `config/database.properties`.
-4. Compile com `compile.bat` e inicie com `run.bat`, ou execute:
+4. Compile com `compile.bat` e inicie com `run.bat`, ou execute os comandos equivalentes:
 
 ```bat
+dir /s /B src\*.java > sources.txt
 javac -encoding UTF-8 -cp "lib\mysql-connector-j-8.4.0.jar" -d out @sources.txt
+del sources.txt
 java -cp "out;lib\mysql-connector-j-8.4.0.jar" com.competicoes.Main
 ```
 
-5. Acesse `http://localhost:8080`.
+5. Acesse `http://localhost:8080`. Se você trocar a porta no `config/database.properties`, abra o endereço correspondente manualmente, porque o `run.bat` sempre abre a 8080.
 
 ## Configuração
 
