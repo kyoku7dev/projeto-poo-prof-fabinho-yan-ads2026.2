@@ -5,8 +5,10 @@ import java.time.LocalDateTime;
 
 public abstract class Competicao extends EntidadeBase implements Reservavel {
     private String titulo;
+    private String distancia;
     private String categoria;
     private String descricao;
+    private String cidade;
     private LocalDateTime dataEvento;
     private LocalDateTime inicioPreAcesso;
     private LocalDateTime fimPreAcesso;
@@ -18,6 +20,8 @@ public abstract class Competicao extends EntidadeBase implements Reservavel {
 
     protected Competicao() {
         super();
+        this.distancia = "5K";
+        this.cidade = "";
         this.taxaInscricao = BigDecimal.ZERO;
         this.status = StatusCompeticao.PRE_ACESSO;
     }
@@ -25,8 +29,10 @@ public abstract class Competicao extends EntidadeBase implements Reservavel {
     protected Competicao(
             int id,
             String titulo,
+            String distancia,
             String categoria,
             String descricao,
+            String cidade,
             LocalDateTime dataEvento,
             LocalDateTime inicioPreAcesso,
             LocalDateTime fimPreAcesso,
@@ -39,8 +45,10 @@ public abstract class Competicao extends EntidadeBase implements Reservavel {
     ) {
         super(id, criadoEm);
         this.titulo = titulo;
+        this.distancia = distancia != null ? distancia : "5K";
         this.categoria = categoria;
         this.descricao = descricao;
+        this.cidade = cidade != null ? cidade : "";
         this.dataEvento = dataEvento;
         this.inicioPreAcesso = inicioPreAcesso;
         this.fimPreAcesso = fimPreAcesso;
@@ -83,6 +91,14 @@ public abstract class Competicao extends EntidadeBase implements Reservavel {
         this.titulo = titulo;
     }
 
+    public String getDistancia() {
+        return distancia;
+    }
+
+    public void setDistancia(String distancia) {
+        this.distancia = distancia;
+    }
+
     public String getCategoria() {
         return categoria;
     }
@@ -97,6 +113,14 @@ public abstract class Competicao extends EntidadeBase implements Reservavel {
 
     public void setDescricao(String descricao) {
         this.descricao = descricao;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+
+    public void setCidade(String cidade) {
+        this.cidade = cidade;
     }
 
     public LocalDateTime getDataEvento() {

@@ -14,10 +14,12 @@ public class CompeticaoOnline extends Competicao {
     public CompeticaoOnline(
             int id,
             String titulo,
+            String distancia,
             String categoria,
             String descricao,
             String plataforma,
             String salaOuServidor,
+            String cidade,
             LocalDateTime dataEvento,
             LocalDateTime inicioPreAcesso,
             LocalDateTime fimPreAcesso,
@@ -28,7 +30,7 @@ public class CompeticaoOnline extends Competicao {
             String organizador,
             LocalDateTime criadoEm
     ) {
-        super(id, titulo, categoria, descricao, dataEvento, inicioPreAcesso, fimPreAcesso,
+        super(id, titulo, distancia, categoria, descricao, cidade, dataEvento, inicioPreAcesso, fimPreAcesso,
                 vagasTotais, vagasReservadas, taxaInscricao, status, organizador, criadoEm);
         this.plataforma = plataforma;
         this.salaOuServidor = salaOuServidor;
@@ -41,7 +43,7 @@ public class CompeticaoOnline extends Competicao {
 
     @Override
     public String resumoAcesso() {
-        return "Online via " + plataforma + " (" + salaOuServidor + ")";
+        return "Virtual via " + plataforma + " (" + salaOuServidor + ")";
     }
 
     @Override

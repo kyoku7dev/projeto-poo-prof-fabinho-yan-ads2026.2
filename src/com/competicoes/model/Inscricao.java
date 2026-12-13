@@ -8,12 +8,18 @@ public class Inscricao extends EntidadeBase {
     private TipoReserva tipoReserva;
     private StatusInscricao status;
     private String codigoReserva;
+    private String metodoPagamento;
+    private StatusPagamento statusPagamento;
     private String observacao;
     private LocalDateTime expiraEm;
     private Competicao competicao;
+    private String nomeParticipante;
+    private String emailParticipante;
 
     public Inscricao() {
         super();
+        this.metodoPagamento = "A definir";
+        this.statusPagamento = StatusPagamento.PENDENTE;
         this.observacao = "";
     }
 
@@ -24,6 +30,8 @@ public class Inscricao extends EntidadeBase {
             TipoReserva tipoReserva,
             StatusInscricao status,
             String codigoReserva,
+            String metodoPagamento,
+            StatusPagamento statusPagamento,
             String observacao,
             LocalDateTime expiraEm,
             LocalDateTime criadoEm,
@@ -35,6 +43,8 @@ public class Inscricao extends EntidadeBase {
         this.tipoReserva = tipoReserva;
         this.status = status;
         this.codigoReserva = codigoReserva;
+        this.metodoPagamento = metodoPagamento != null ? metodoPagamento : "A definir";
+        this.statusPagamento = statusPagamento != null ? statusPagamento : StatusPagamento.PENDENTE;
         this.observacao = observacao != null ? observacao : "";
         this.expiraEm = expiraEm;
         this.competicao = competicao;
@@ -80,6 +90,22 @@ public class Inscricao extends EntidadeBase {
         this.codigoReserva = codigoReserva;
     }
 
+    public String getMetodoPagamento() {
+        return metodoPagamento;
+    }
+
+    public void setMetodoPagamento(String metodoPagamento) {
+        this.metodoPagamento = metodoPagamento;
+    }
+
+    public StatusPagamento getStatusPagamento() {
+        return statusPagamento;
+    }
+
+    public void setStatusPagamento(StatusPagamento statusPagamento) {
+        this.statusPagamento = statusPagamento;
+    }
+
     public String getObservacao() {
         return observacao;
     }
@@ -102,5 +128,21 @@ public class Inscricao extends EntidadeBase {
 
     public void setCompeticao(Competicao competicao) {
         this.competicao = competicao;
+    }
+
+    public String getNomeParticipante() {
+        return nomeParticipante;
+    }
+
+    public void setNomeParticipante(String nomeParticipante) {
+        this.nomeParticipante = nomeParticipante;
+    }
+
+    public String getEmailParticipante() {
+        return emailParticipante;
+    }
+
+    public void setEmailParticipante(String emailParticipante) {
+        this.emailParticipante = emailParticipante;
     }
 }

@@ -14,10 +14,12 @@ public class CompeticaoPresencial extends Competicao {
     public CompeticaoPresencial(
             int id,
             String titulo,
+            String distancia,
             String categoria,
             String descricao,
             String localArena,
             String enderecoDetalhe,
+            String cidade,
             LocalDateTime dataEvento,
             LocalDateTime inicioPreAcesso,
             LocalDateTime fimPreAcesso,
@@ -28,7 +30,7 @@ public class CompeticaoPresencial extends Competicao {
             String organizador,
             LocalDateTime criadoEm
     ) {
-        super(id, titulo, categoria, descricao, dataEvento, inicioPreAcesso, fimPreAcesso,
+        super(id, titulo, distancia, categoria, descricao, cidade, dataEvento, inicioPreAcesso, fimPreAcesso,
                 vagasTotais, vagasReservadas, taxaInscricao, status, organizador, criadoEm);
         this.localArena = localArena;
         this.enderecoDetalhe = enderecoDetalhe;
@@ -41,7 +43,7 @@ public class CompeticaoPresencial extends Competicao {
 
     @Override
     public String resumoAcesso() {
-        return "Presencial em " + localArena + " (" + enderecoDetalhe + ")";
+        return localArena + " — " + getCidade() + " (" + enderecoDetalhe + ")";
     }
 
     @Override
