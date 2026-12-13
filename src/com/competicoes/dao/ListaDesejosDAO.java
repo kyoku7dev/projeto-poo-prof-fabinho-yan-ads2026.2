@@ -25,10 +25,10 @@ public class ListaDesejosDAO {
 
     public List<ItemListaDesejos> listarPorUsuario(int usuarioId) {
         String sql = "SELECT d.id, d.usuario_id, d.competicao_id, d.prioridade, d.observacao, d.criado_em, "
-                + "c.id AS c_id, c.titulo AS c_titulo, c.categoria AS c_categoria, "
+                + "c.id AS c_id, c.titulo AS c_titulo, c.distancia AS c_distancia, c.categoria AS c_categoria, "
                 + "c.tipo_modalidade AS c_tipo_modalidade, c.descricao AS c_descricao, "
                 + "c.local_ou_plataforma AS c_local_ou_plataforma, c.detalhe_acesso AS c_detalhe_acesso, "
-                + "c.data_evento AS c_data_evento, c.inicio_pre_acesso AS c_inicio_pre_acesso, "
+                + "c.cidade AS c_cidade, c.data_evento AS c_data_evento, c.inicio_pre_acesso AS c_inicio_pre_acesso, "
                 + "c.fim_pre_acesso AS c_fim_pre_acesso, c.vagas_totais AS c_vagas_totais, "
                 + "c.vagas_reservadas AS c_vagas_reservadas, c.taxa_inscricao AS c_taxa_inscricao, "
                 + "c.status AS c_status, c.organizador AS c_organizador, c.criado_em AS c_criado_em "
@@ -59,7 +59,7 @@ public class ListaDesejosDAO {
             }
             return lista;
         } catch (SQLException e) {
-            throw new PersistenciaException("Erro ao listar competições desejadas.", e);
+            throw new PersistenciaException("Erro ao listar corridas desejadas.", e);
         }
     }
 
@@ -102,7 +102,7 @@ public class ListaDesejosDAO {
                 stmt.setInt(3, existente.get().getId());
                 stmt.executeUpdate();
             } catch (SQLException e) {
-                throw new PersistenciaException("Erro ao atualizar competição desejada.", e);
+                throw new PersistenciaException("Erro ao atualizar corrida desejada.", e);
             }
         } else {
             String insertSql = "INSERT INTO lista_desejos (usuario_id, competicao_id, prioridade, observacao) VALUES (?, ?, ?, ?)";
@@ -114,7 +114,7 @@ public class ListaDesejosDAO {
                 stmt.setString(4, observacao);
                 stmt.executeUpdate();
             } catch (SQLException e) {
-                throw new PersistenciaException("Erro ao adicionar competição desejada.", e);
+                throw new PersistenciaException("Erro ao adicionar corrida desejada.", e);
             }
         }
         return listarPorUsuario(usuarioId).stream()
@@ -131,7 +131,7 @@ public class ListaDesejosDAO {
             stmt.setInt(2, competicaoId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            throw new PersistenciaException("Erro ao remover competição desejada.", e);
+            throw new PersistenciaException("Erro ao remover corrida desejada.", e);
         }
     }
 }
