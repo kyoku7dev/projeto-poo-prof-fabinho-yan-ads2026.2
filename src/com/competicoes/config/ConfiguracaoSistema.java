@@ -68,7 +68,7 @@ public class ConfiguracaoSistema {
 
     public String getJdbcUrl() {
         return "jdbc:mysql://" + dbHost + ":" + dbPort + "/" + dbName
-                + "?useSSL=false&useUnicode=true&characterEncoding=UTF-8";
+                + "?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=America/Sao_Paulo";
     }
 
     public String getDbHost() {

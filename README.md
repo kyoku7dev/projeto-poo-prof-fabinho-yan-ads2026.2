@@ -4,7 +4,7 @@ Projeto acadêmico de Programação Orientada a Objetos (POO) — ADS 2026.2 (Pr
 
 ## Arquitetura
 
-- **Backend (100% Java puro):** `com.sun.net.httpserver.HttpServer` + JDBC (`mysql-connector-java-5.1.49.jar`), estruturado em camadas (`model`, `exception`, `dao`, `service`, `http`, `config`, `util`).
+- **Backend (100% Java puro):** `com.sun.net.httpserver.HttpServer` + JDBC (`mysql-connector-j-8.4.0.jar`), estruturado em camadas (`model`, `exception`, `dao`, `service`, `http`, `config`, `util`).
 - **Conceitos de POO aplicados:** abstração (`EntidadeBase`, `Competicao`), interfaces (`Reservavel`), herança e polimorfismo (`CompeticaoPresencial` e `CompeticaoOnline`), encapsulamento, enums de domínio e exceções personalizadas.
 - **Banco de Dados:** MySQL local via script `database/schema.sql`.
 - **Frontend:** HTML, CSS e JavaScript dinâmico servido diretamente pelo servidor Java em `http://localhost:8080`.
@@ -17,5 +17,5 @@ Projeto acadêmico de Programação Orientada a Objetos (POO) — ADS 2026.2 (Pr
    - Se o seu MySQL usar senha ou porta diferente de `3306`, edite `config/database.properties`.
 
 2. **Compilar e rodar o sistema:**
-   - Execute `run.bat` (ou execute `compile.bat` e depois `java -cp "out;lib\mysql-connector-java-5.1.49.jar" com.competicoes.Main`).
+   - Execute `run.bat` (ou execute `compile.bat` e depois `java -cp "out;lib\mysql-connector-j-8.4.0.jar" com.competicoes.Main`).
    - Acesse `http://localhost:8080` no navegador.

@@ -14,10 +14,10 @@ public class ConexaoMySQL {
     private ConexaoMySQL(ConfiguracaoSistema configuracao) {
         this.configuracao = configuracao;
         try {
-            Class.forName("com.mysql.jdbc.Driver");
+            Class.forName("com.mysql.cj.jdbc.Driver");
         } catch (ClassNotFoundException e) {
             try {
-                Class.forName("com.mysql.cj.jdbc.Driver");
+                Class.forName("com.mysql.jdbc.Driver");
             } catch (ClassNotFoundException ex) {
                 throw new PersistenciaException("Driver JDBC do MySQL não encontrado no classpath.", ex);
             }
