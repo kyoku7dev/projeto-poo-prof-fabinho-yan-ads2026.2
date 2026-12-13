@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArenaPass — Inscrição e Pré-Acesso em Competições</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">AP</div>
+        <div>
+          <span class="brand-name">ArenaPass</span>
+          <span class="brand-sub">Inscrição & Pré-Acesso em Competições</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="db-pill" id="dbStatusPill">
+          <span class="dot"></span>
+          <span id="dbStatusText">Verificando MySQL...</span>
+        </div>
+
+        <div class="user-switcher">
+          <label for="usuarioSelect">Participante</label>
+          <select id="usuarioSelect"></select>
+          <button class="btn btn-ghost btn-sm" id="btnNovoUsuario" type="button">+ Perfil</button>
+        </div>
+
+        <button class="btn btn-primary btn-sm" id="btnNovaCompeticao" type="button">+ Nova Competição</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="hero-badge" id="userAccessBadge">Nível de Acesso: Carregando...</div>
+        <h1>Garanta seu lugar antes que as vagas acabem.</h1>
+        <p>Monte sua lista de competições desejadas, acompanhe janelas de pré-acesso em tempo real e faça sua pré-reserva ou inscrição definitiva.</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Competições</span>
+          <strong class="kpi-value" id="kpiTotal">0</strong>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <span class="kpi-label">Em Pré-Acesso</span>
+          <strong class="kpi-value" id="kpiPreAcesso">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Desejadas</span>
+          <strong class="kpi-value" id="kpiDesejos">0</strong>
+        </div>
+        <div class="kpi-card kpi-success">
+          <span class="kpi-label">Passes Ativos</span>
+          <strong class="kpi-value" id="kpiPasses">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs-bar">
+      <button class="tab-btn active" data-tab="explorar" type="button">
+        Explorar Competições
+        <span class="tab-count" id="countExplorar">0</span>
+      </button>
+      <button class="tab-btn" data-tab="desejos" type="button">
+        Minhas Desejadas
+        <span class="tab-count" id="countDesejos">0</span>
+      </button>
+      <button class="tab-btn" data-tab="reservas" type="button">
+        Minhas Reservas & Passes
+        <span class="tab-count" id="countReservas">0</span>
+      </button>
+    </nav>
+
+    <section class="tab-panel active" id="panel-explorar">
+      <div class="filters-bar">
+        <div class="search-box">
+          <input type="text" id="buscaInput" placeholder="Buscar por título, descrição ou organizador...">
+        </div>
+
+        <div class="filter-group">
+          <select id="filtroModalidade">
+            <option value="TODAS">Todas Modalidades</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="ONLINE">Online</option>
+          </select>
+
+          <select id="filtroStatus">
+            <option value="TODOS">Todos os Status</option>
+            <option value="PRE_ACESSO">Em Pré-Acesso</option>
+            <option value="INSCRICOES_ABERTAS">Inscrições Abertas</option>
+            <option value="LOTADA">Lotadas (Espera)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="category-chips" id="categoryChips">
+        <button class="chip active" data-cat="TODAS" type="button">Todas</button>
+        <button class="chip" data-cat="PROGRAMACAO" type="button">Programação</button>
+        <button class="chip" data-cat="ESPORTS" type="button">E-Sports</button>
+        <button class="chip" data-cat="HACKATHON" type="button">Hackathon</button>
+        <button class="chip" data-cat="ROBOTICA" type="button">Robótica</button>
+        <button class="chip" data-cat="XADREZ" type="button">Xadrez</button>
+      </div>
+
+      <div class="cards-grid" id="gridCompeticoes"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-desejos">
+      <div class="section-header">
+        <div>
+          <h2>Competições Desejadas</h2>
+          <p>Organize suas prioridades e converta qualquer competição desejada em pré-reserva ou inscrição definitiva.</p>
+        </div>
+      </div>
+      <div class="wishlist-grid" id="gridDesejos"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-reservas">
+      <div class="section-header">
+        <div>
+          <h2>Minhas Reservas e Passes Digitais</h2>
+          <p>Confirme suas pré-reservas dentro do prazo ou gerencie vagas já confirmadas.</p>
+        </div>
+      </div>
+      <div class="tickets-grid" id="gridReservas"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" id="modalBox">
+      <div class="modal-header">
+        <h3 id="modalTitle">Modal</h3>
+        <button class="modal-close" id="modalClose" type="button">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
