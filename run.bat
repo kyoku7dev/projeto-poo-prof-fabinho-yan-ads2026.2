@@ -1,5 +1,6 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 if exist "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot\bin\java.exe" (
     set "PATH=C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot\bin;%PATH%"
 )
