@@ -1,18 +1,25 @@
 package com.competicoes.service;
 
 import com.competicoes.dao.LogEmailDAO;
+import com.competicoes.exception.RegraNegocioException;
 import com.competicoes.model.NotificacaoEmail;
 import com.competicoes.model.Usuario;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
 public class LogEmailService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LogEmailService.class);
     private final LogEmailDAO logEmailDAO;
     private final UsuarioService usuarioService;
+    private final EmailSenderService emailSenderService;
 
-    public LogEmailService(LogEmailDAO logEmailDAO, UsuarioService usuarioService) {
+    public LogEmailService(LogEmailDAO logEmailDAO, UsuarioService usuarioService,
+                           EmailSenderService emailSenderService) {
         this.logEmailDAO = logEmailDAO;
         this.usuarioService = usuarioService;
+        this.emailSenderService = emailSenderService;
     }
 
     public List<NotificacaoEmail> listarPorUsuario(int usuarioId) {
@@ -22,26 +29,28 @@ public class LogEmailService {
 
     public NotificacaoEmail enviarTeste(int usuarioId) {
         Usuario usuario = usuarioService.buscarPorId(usuarioId);
-        String dest = destinoDoUsuario(usuario);
-        return logEmailDAO.registrar(
-                usuario.getId(),
-                dest,
-                "Teste de configuração de e-mail — RunPass",
-                "Olá, " + usuario.getNome() + "! Suas notificações do RunPass estão configuradas para este endereço."
-        );
+        String destinatario = destinoDoUsuario(usuario);
+        String assunto = "Teste de configuração de e-mail — RunPass";
+        String mensagem = "Olá, " + usuario.getNome()
+                + "! Suas notificações do RunPass estão configuradas para este endereço.";
+        emailSenderService.enviar(destinatario, assunto, mensagem);
+        return logEmailDAO.registrar(usuario.getId(), destinatario, assunto, mensagem);
     }
 
     public void registrarSeAtivo(Usuario usuario, String tipo, String assunto, String mensagem) {
-        boolean enviar = false;
-        if ("PRE_ACESSO".equals(tipo) && usuario.isNotifPreAcesso()) {
-            enviar = true;
-        } else if ("CONFIRMACAO".equals(tipo) && usuario.isNotifConfirmacao()) {
-            enviar = true;
-        } else if ("LEMBRETE".equals(tipo) && usuario.isNotifLembrete()) {
-            enviar = true;
+        boolean ativo = ("PRE_ACESSO".equals(tipo) && usuario.isNotifPreAcesso())
+                || ("CONFIRMACAO".equals(tipo) && usuario.isNotifConfirmacao())
+                || ("LEMBRETE".equals(tipo) && usuario.isNotifLembrete());
+        if (!ativo) {
+            return;
         }
-        if (enviar) {
-            logEmailDAO.registrar(usuario.getId(), destinoDoUsuario(usuario), assunto, mensagem);
+
+        String destinatario = destinoDoUsuario(usuario);
+        try {
+            emailSenderService.enviar(destinatario, assunto, mensagem);
+            logEmailDAO.registrar(usuario.getId(), destinatario, assunto, mensagem);
+        } catch (RegraNegocioException e) {
+            LOGGER.warn("Notificação não enviada para {}: {}", destinatario, e.getMessage());
         }
     }
 

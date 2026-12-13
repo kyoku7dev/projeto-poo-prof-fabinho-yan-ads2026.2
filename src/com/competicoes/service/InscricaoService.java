@@ -24,19 +24,22 @@ public class InscricaoService {
     private final CompeticaoService competicaoService;
     private final MetodoPagamentoService metodoPagamentoService;
     private final LogEmailService logEmailService;
+    private final EmailTemplateService emailTemplateService;
 
     public InscricaoService(
             InscricaoDAO inscricaoDAO,
             UsuarioService usuarioService,
             CompeticaoService competicaoService,
             MetodoPagamentoService metodoPagamentoService,
-            LogEmailService logEmailService
+            LogEmailService logEmailService,
+            EmailTemplateService emailTemplateService
     ) {
         this.inscricaoDAO = inscricaoDAO;
         this.usuarioService = usuarioService;
         this.competicaoService = competicaoService;
         this.metodoPagamentoService = metodoPagamentoService;
         this.logEmailService = logEmailService;
+        this.emailTemplateService = emailTemplateService;
     }
 
     public List<Inscricao> listarPorUsuario(int usuarioId) {
@@ -50,13 +53,8 @@ public class InscricaoService {
         return inscricaoDAO.listarPorCompeticao(competicaoId);
     }
 
-    public Inscricao reservar(
-            int usuarioId,
-            int competicaoId,
-            TipoReserva tipoReserva,
-            int metodoPagamentoId,
-            String observacao
-    ) {
+    public Inscricao reservar(int usuarioId, int competicaoId, TipoReserva tipoReserva,
+                              int metodoPagamentoId, String observacao) {
         Usuario usuario = usuarioService.buscarPorId(usuarioId);
         Competicao competicao = competicaoService.buscarPorId(competicaoId);
 
@@ -66,7 +64,6 @@ public class InscricaoService {
 
         TipoReserva tipo = tipoReserva != null ? tipoReserva : TipoReserva.PRE_ACESSO;
         boolean gratuita = competicao.getTaxaInscricao().compareTo(BigDecimal.ZERO) <= 0;
-
         String metodoResumo = "A definir na confirmação";
         StatusPagamento statusPagamento = gratuita ? StatusPagamento.ISENTO : StatusPagamento.PENDENTE;
 
@@ -82,35 +79,22 @@ public class InscricaoService {
 
         String prefixo = tipo == TipoReserva.PRE_ACESSO ? "PRE" : "RP";
         String codigo = gerarCodigoReserva(prefixo);
-        LocalDateTime expiraEm = tipo == TipoReserva.PRE_ACESSO
-                ? LocalDateTime.now().plusDays(3)
-                : null;
+        LocalDateTime expiraEm = tipo == TipoReserva.PRE_ACESSO ? LocalDateTime.now().plusDays(3) : null;
 
         Inscricao criada = inscricaoDAO.registrarReservaTransacional(
-                usuarioId,
-                competicaoId,
-                tipo,
-                codigo,
-                metodoResumo,
-                statusPagamento,
-                observacao != null ? observacao.trim() : "",
-                expiraEm
-        );
+                usuarioId, competicaoId, tipo, codigo, metodoResumo, statusPagamento,
+                observacao != null ? observacao.trim() : "", expiraEm);
 
         if (criada.getStatus() == StatusInscricao.PRE_RESERVADA) {
             logEmailService.registrarSeAtivo(
-                    usuario,
-                    "PRE_ACESSO",
-                    "Pré-reserva garantida " + criada.getCodigoReserva(),
-                    "Sua vaga de pré-acesso em " + competicao.getTitulo() + " foi reservada até " + criada.getExpiraEm() + "."
-            );
+                    usuario, "PRE_ACESSO",
+                    "Pré-reserva: " + competicao.getTitulo() + " — " + criada.getCodigoReserva(),
+                    emailTemplateService.confirmacaoPreReserva(usuario, competicao, criada));
         } else if (criada.getStatus() == StatusInscricao.CONFIRMADA) {
             logEmailService.registrarSeAtivo(
-                    usuario,
-                    "CONFIRMACAO",
-                    "Inscrição confirmada " + criada.getCodigoReserva(),
-                    "Sua inscrição em " + competicao.getTitulo() + " está confirmada (" + criada.getMetodoPagamento() + ")."
-            );
+                    usuario, "CONFIRMACAO",
+                    assuntoConfirmacao(competicao, criada),
+                    emailTemplateService.confirmacaoInscricao(usuario, competicao, criada));
         }
         return criada;
     }
@@ -118,19 +102,16 @@ public class InscricaoService {
     public Inscricao confirmarPreReserva(int inscricaoId, int usuarioId, int metodoPagamentoId) {
         Usuario usuario = usuarioService.buscarPorId(usuarioId);
         Inscricao existente = inscricaoDAO.buscarPorIdComCompeticao(inscricaoId);
-        Competicao comp = existente.getCompeticao();
-        boolean gratuita = comp.getTaxaInscricao().compareTo(BigDecimal.ZERO) <= 0;
+        Competicao competicao = existente.getCompeticao();
+        boolean gratuita = competicao.getTaxaInscricao().compareTo(BigDecimal.ZERO) <= 0;
 
         String metodoResumo = gratuita ? "Inscrição Gratuita" : resolverMetodoPagamento(usuarioId, metodoPagamentoId);
-        StatusPagamento statusPgto = gratuita ? StatusPagamento.ISENTO : StatusPagamento.PAGO;
+        StatusPagamento statusPagamento = gratuita ? StatusPagamento.ISENTO : StatusPagamento.PAGO;
+        Inscricao confirmada = inscricaoDAO.confirmarPreReserva(inscricaoId, usuarioId, metodoResumo, statusPagamento);
 
-        Inscricao confirmada = inscricaoDAO.confirmarPreReserva(inscricaoId, usuarioId, metodoResumo, statusPgto);
         logEmailService.registrarSeAtivo(
-                usuario,
-                "CONFIRMACAO",
-                "Inscrição confirmada " + confirmada.getCodigoReserva(),
-                "Pré-reserva convertida em inscrição definitiva para " + comp.getTitulo() + " (" + metodoResumo + ")."
-        );
+                usuario, "CONFIRMACAO", assuntoConfirmacao(competicao, confirmada),
+                emailTemplateService.confirmacaoInscricao(usuario, competicao, confirmada));
         return confirmada;
     }
 
@@ -146,7 +127,8 @@ public class InscricaoService {
         }
         List<MetodoPagamento> metodos = metodoPagamentoService.listarPorUsuario(usuarioId);
         if (metodos.isEmpty()) {
-            throw new RegraNegocioException("Cadastre um método de pagamento no seu perfil antes de confirmar uma corrida paga.");
+            throw new RegraNegocioException(
+                    "Cadastre um método de pagamento no seu perfil antes de confirmar uma corrida paga.");
         }
         return metodos.get(0).resumoFormatado();
     }
@@ -157,5 +139,9 @@ public class InscricaoService {
             sb.append(ALFABETO.charAt(random.nextInt(ALFABETO.length())));
         }
         return sb.toString();
+    }
+
+    private static String assuntoConfirmacao(Competicao competicao, Inscricao inscricao) {
+        return "Inscrição confirmada: " + competicao.getTitulo() + " — " + inscricao.getCodigoReserva();
     }
 }

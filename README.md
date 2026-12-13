@@ -39,7 +39,7 @@ O cadastro público cria apenas contas de corredor. O perfil de organizador é d
 
 ## Arquitetura
 
-- **Backend 100% Java puro:** `com.sun.net.httpserver.HttpServer` e JDBC, sem frameworks.
+- **Backend Spring Boot:** Spring MVC atende as requisições HTTP, e JDBC mantém a persistência no MySQL.
 - **Organização em camadas:** `model`, `exception`, `dao`, `service`, `http`, `config` e `util`.
 - **POO aplicada:** abstração (`EntidadeBase`, `Competicao`), interface (`Reservavel`), herança e polimorfismo (`CompeticaoPresencial` e `CompeticaoOnline`), encapsulamento, enums de domínio e exceções personalizadas.
 - **Regras de negócio:** validações, controle de vagas, lista de espera, permissões de organizador e geração de códigos de reserva.
@@ -63,11 +63,11 @@ O script também insere três contas, formas de pagamento, seis corridas, desejo
 
 ### Opção rápida no Windows
 
-1. Confirme que o MySQL 8.4 está instalado em `C:\Program Files\MySQL\MySQL Server 8.4`.
-2. Dê duplo clique em `run.bat`.
-3. Na primeira execução, o script prepara a pasta `%USERPROFILE%\mysql84-data`, inicia o MySQL, cria o banco `runpass` a partir de `database/schema.sql`, compila o Java, abre o navegador e sobe o servidor em `http://localhost:8080`.
+1. Confirme que o MySQL está em execução e que o banco `runpass` foi criado com `database/schema.sql`.
+2. Tenha o JDK 21 instalado e acesso à internet na primeira execução. O Maven Wrapper baixa o Maven automaticamente.
+3. Dê duplo clique em `run.bat`. O script compila o projeto com o Maven Wrapper, abre o navegador e inicia o Spring Boot em `http://localhost:8080`.
 
-Se o seu MySQL já roda como serviço do Windows ou usa senha no root, importe `database/schema.sql` pelo Workbench e ajuste `config/database.properties` antes de usar o `run.bat`.
+Se o MySQL usa senha no root, ajuste `config/database.properties` antes de executar o projeto.
 
 ### Passo a passo manual
 
@@ -77,13 +77,11 @@ Se o seu MySQL já roda como serviço do Windows ou usa senha no root, importe `
 4. Compile com `compile.bat` e inicie com `run.bat`, ou execute os comandos equivalentes:
 
 ```bat
-dir /s /B src\*.java > sources.txt
-javac -encoding UTF-8 -cp "lib\mysql-connector-j-8.4.0.jar" -d out @sources.txt
-del sources.txt
-java -cp "out;lib\mysql-connector-j-8.4.0.jar" com.competicoes.Main
+mvnw.cmd -DskipTests package
+  java -jar target\runpass-1.0.0-exec.jar
 ```
 
-5. Acesse `http://localhost:8080`. Se você trocar a porta no `config/database.properties`, abra o endereço correspondente manualmente, porque o `run.bat` sempre abre a 8080.
+5. Acesse `http://localhost:8080`. A porta pode ser alterada em `config/database.properties`.
 
 ## Configuração
 
@@ -100,11 +98,24 @@ server.port=8080
 
 Também é possível usar as variáveis de ambiente `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `SERVER_PORT`.
 
+## E-mails pelo Gmail
+
+As confirmações usam Gmail SMTP. Gere uma senha de app na conta Google e configure estas variáveis de ambiente antes de iniciar o `run.bat`:
+
+```powershell
+$env:GMAIL_SMTP_USERNAME = "seu-email@gmail.com"
+$env:GMAIL_SMTP_APP_PASSWORD = "sua-senha-de-app"
+.\run.bat
+```
+
+O host `smtp.gmail.com` e a porta `587` já estão configurados como padrão. O histórico em `logs_email` só é salvo depois que o Gmail aceita o envio. Cada mensagem monta os dados a partir da inscrição correspondente: código, nome e distância da corrida, data, local ou plataforma, cidade, taxa e método/status de pagamento.
+
 ## Requisitos
 
 - JDK 21
+- Maven Wrapper (incluído no projeto)
 - MySQL Server 8.4
-- Driver `lib/mysql-connector-j-8.4.0.jar` incluído no projeto
+- Driver JDBC do MySQL gerenciado pelo Maven
 - MySQL Workbench para inspecionar o banco
 
 ## Observações do projeto
