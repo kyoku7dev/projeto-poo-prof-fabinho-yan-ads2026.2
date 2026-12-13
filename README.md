@@ -33,7 +33,7 @@ Sistema local de inscrição em corridas com dois perfis de acesso: **corredor**
 | --- | --- | --- |
 | Organizador | `admin@runpass.com.br` | `admin123` |
 | Corredor | `yan@runpass.com.br` | `123456` |
-| Corredor | `marina@runpass.com.br` | `123456` |
+| Corredor | `fabinho@runpass.com.br` | `123456` |
 
 O cadastro público cria apenas contas de corredor. O perfil de organizador é definido no banco de dados.
 

@@ -100,13 +100,13 @@ INSERT INTO usuarios (nome, email, senha, papel, telefone, cidade, clube_assesso
 VALUES
   ('Administrador RunPass', 'admin@runpass.com.br', 'admin123', 'ADMINISTRADOR', '(11) 99999-0001', 'São Paulo - SP', 'Organização RunPass', 'G', 'admin@runpass.com.br'),
   ('Yan Corredor', 'yan@runpass.com.br', '123456', 'USUARIO', '(11) 98888-2026', 'São Paulo - SP', 'ADS Runners 2026.2', 'M', 'yan@runpass.com.br'),
-  ('Marina Costa', 'marina@runpass.com.br', '123456', 'USUARIO', '(21) 97777-4321', 'Rio de Janeiro - RJ', 'Orla Pace Club', 'P', 'marina@runpass.com.br');
+  ('Fabinho', 'fabinho@runpass.com.br', '123456', 'USUARIO', '(21) 97777-4321', 'Rio de Janeiro - RJ', 'Orla Pace Club', 'P', 'fabinho@runpass.com.br');
 
 INSERT INTO metodos_pagamento (usuario_id, tipo, apelido, titular, ultimos_digitos, bandeira, chave_pix, principal)
 VALUES
   (2, 'PIX', 'PIX Nubank Yan', 'Yan Corredor', '', '', 'yan@runpass.com.br', 1),
   (2, 'CARTAO_CREDITO', 'Visa Final 4821', 'YAN CORREDOR', '4821', 'Visa', '', 0),
-  (3, 'CARTAO_CREDITO', 'Mastercard Final 9012', 'MARINA COSTA', '9012', 'Mastercard', '', 1);
+  (3, 'CARTAO_CREDITO', 'Mastercard Final 9012', 'FABINHO', '9012', 'Mastercard', '', 1);
 
 INSERT INTO competicoes (
   titulo, distancia, categoria, tipo_modalidade, descricao, local_ou_plataforma, detalhe_acesso, cidade,
