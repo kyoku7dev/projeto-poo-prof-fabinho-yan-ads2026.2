@@ -1,71 +1,73 @@
 const state = {
-  usuarios: [],
-  usuarioAtualId: null,
+  usuario: null,
   competicoes: [],
   desejos: [],
   inscricoes: [],
-  filtroCategoria: 'TODAS',
-  filtroModalidade: 'TODAS',
-  filtroStatus: 'TODOS',
-  busca: '',
-  abaAtiva: 'explorar'
+  pagamentos: [],
+  emails: [],
+  filtros: {
+    categoria: 'TODAS',
+    modalidade: 'TODAS',
+    status: 'TODOS',
+    distancia: 'TODAS',
+    busca: ''
+  },
+  viewAtual: 'corridas'
 };
 
-const el = {
-  dbPill: document.getElementById('dbStatusPill'),
-  dbText: document.getElementById('dbStatusText'),
-  usuarioSelect: document.getElementById('usuarioSelect'),
-  userAccessBadge: document.getElementById('userAccessBadge'),
-  kpiTotal: document.getElementById('kpiTotal'),
-  kpiPreAcesso: document.getElementById('kpiPreAcesso'),
-  kpiDesejos: document.getElementById('kpiDesejos'),
-  kpiPasses: document.getElementById('kpiPasses'),
-  countExplorar: document.getElementById('countExplorar'),
-  countDesejos: document.getElementById('countDesejos'),
-  countReservas: document.getElementById('countReservas'),
-  buscaInput: document.getElementById('buscaInput'),
-  filtroModalidade: document.getElementById('filtroModalidade'),
-  filtroStatus: document.getElementById('filtroStatus'),
-  gridCompeticoes: document.getElementById('gridCompeticoes'),
-  gridDesejos: document.getElementById('gridDesejos'),
-  gridReservas: document.getElementById('gridReservas'),
-  modalBackdrop: document.getElementById('modalBackdrop'),
-  modalTitle: document.getElementById('modalTitle'),
-  modalBody: document.getElementById('modalBody'),
-  toastContainer: document.getElementById('toastContainer')
-};
+function el(id) {
+  return document.getElementById(id);
+}
 
 async function api(url, options = {}) {
-  const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.erro || 'Erro ao comunicar com o servidor Java.');
+  const token = localStorage.getItem('runpass.token');
+  const config = {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  };
+  const resposta = await fetch(url, config);
+  const texto = await resposta.text();
+  let dados = {};
+  if (texto) {
+    try {
+      dados = JSON.parse(texto);
+    } catch (e) {
+      dados = {};
+    }
   }
-  return data;
+  if (!resposta.ok) {
+    throw new Error(dados.erro || 'Falha na comunicação com o servidor.');
+  }
+  return dados;
 }
 
-function showToast(message, type = 'success') {
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  toast.textContent = message;
-  el.toastContainer.appendChild(toast);
-  setTimeout(() => toast.remove(), 4000);
-}
-
-function escapeHtml(text) {
+function escapeHtml(valor) {
   const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
+  div.textContent = valor == null ? '' : String(valor);
   return div.innerHTML;
 }
 
-function formatDate(iso) {
-  if (!iso) return 'A definir';
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleString('pt-BR', {
+function escapeAttr(valor) {
+  return escapeHtml(valor).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function showToast(mensagem, tipo = 'success') {
+  const toast = document.createElement('div');
+  toast.className = `toast ${tipo}`;
+  toast.textContent = mensagem;
+  el('toastContainer').appendChild(toast);
+  setTimeout(() => toast.remove(), 4200);
+}
+
+function formatarData(valor) {
+  if (!valor) return 'A definir';
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return String(valor);
+  return data.toLocaleString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -74,213 +76,263 @@ function formatDate(iso) {
   });
 }
 
-function formatCurrency(val) {
-  const num = Number(val || 0);
-  if (num <= 0) return 'Gratuito';
-  return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function formatarDataCurta(valor) {
+  if (!valor) return '—';
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return String(valor);
+  return data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-function getUsuarioAtual() {
-  return state.usuarios.find((u) => u.id === state.usuarioAtualId) || null;
+function formatarMoeda(valor) {
+  const numero = Number(valor || 0);
+  if (numero <= 0) return 'Gratuito';
+  return numero.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function formatStatusCompeticao(status) {
-  switch (status) {
-    case 'PRE_ACESSO':
-      return { label: 'Pré-Acesso', cls: 'badge-pre' };
-    case 'INSCRICOES_ABERTAS':
-      return { label: 'Abertas', cls: 'badge-open' };
-    case 'LOTADA':
-      return { label: 'Lotada', cls: 'badge-full' };
-    default:
-      return { label: status, cls: 'badge-mod' };
-  }
+function valorInputData(valor) {
+  if (!valor) return '';
+  return String(valor).slice(0, 16);
 }
 
-function formatStatusInscricao(status) {
-  switch (status) {
-    case 'PRE_RESERVADA':
-      return { label: 'Pré-Reserva Garantida', cls: 'badge-pre' };
-    case 'CONFIRMADA':
-      return { label: 'Inscrição Confirmada', cls: 'badge-open' };
-    case 'LISTA_ESPERA':
-      return { label: 'Lista de Espera', cls: 'badge-cat' };
-    case 'CANCELADA':
-      return { label: 'Cancelada', cls: 'badge-full' };
-    default:
-      return { label: status, cls: 'badge-mod' };
-  }
+function dataLocalInput(data) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}T${pad(data.getHours())}:${pad(data.getMinutes())}`;
 }
 
-async function verificarHealth() {
+function statusCorrida(status) {
+  const mapa = {
+    PRE_ACESSO: { label: 'Pré-acesso', cls: 'status-pre' },
+    INSCRICOES_ABERTAS: { label: 'Inscrições abertas', cls: 'status-open' },
+    LOTADA: { label: 'Lotada', cls: 'status-full' },
+    ENCERRADA: { label: 'Encerrada', cls: 'status-closed' }
+  };
+  return mapa[status] || { label: status, cls: 'status-closed' };
+}
+
+function statusInscricao(status) {
+  const mapa = {
+    PRE_RESERVADA: { label: 'Pré-reserva', cls: 'status-pre' },
+    CONFIRMADA: { label: 'Confirmada', cls: 'status-open' },
+    LISTA_ESPERA: { label: 'Lista de espera', cls: 'status-wait' },
+    CANCELADA: { label: 'Cancelada', cls: 'status-cancel' }
+  };
+  return mapa[status] || { label: status, cls: 'status-closed' };
+}
+
+function statusPagamento(status) {
+  const mapa = {
+    PENDENTE: { label: 'Pagamento pendente', cls: 'status-pre' },
+    PAGO: { label: 'Pago', cls: 'status-open' },
+    ISENTO: { label: 'Isento', cls: 'status-closed' }
+  };
+  return mapa[status] || { label: status, cls: 'status-closed' };
+}
+
+function rotuloPrioridade(prioridade) {
+  return prioridade === 'ALTA' ? 'Alta' : prioridade === 'BAIXA' ? 'Baixa' : 'Média';
+}
+
+function rotuloPagamento(tipo) {
+  if (tipo === 'PIX') return 'PIX';
+  if (tipo === 'CARTAO_CREDITO') return 'Cartão de crédito';
+  return 'Boleto';
+}
+
+function atualizarSessao() {
+  if (!state.usuario) return;
+  el('sessionName').textContent = state.usuario.nome;
+  el('sessionRole').textContent = state.usuario.administrador ? 'Organizador' : 'Corredor';
+  el('navAdmin').hidden = !state.usuario.administrador;
+  document.querySelectorAll('[data-view="desejos"], [data-view="inscricoes"]').forEach((botao) => {
+    botao.hidden = state.usuario.administrador;
+  });
+  el('perfilPapel').textContent = state.usuario.administrador ? 'ORGANIZADOR' : 'CORREDOR';
+  el('perfilId').textContent = `#${String(state.usuario.id).padStart(3, '0')}`;
+}
+
+function irPara(view) {
+  state.viewAtual = view;
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+  document.querySelectorAll('.view').forEach((secao) => {
+    secao.classList.toggle('active', secao.id === `view-${view}`);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function verificarBanco() {
   try {
     const res = await api('/api/health');
-    if (res.bancoConectado) {
-      el.dbPill.className = 'db-pill online';
-      el.dbText.textContent = 'MySQL Conectado';
-      return true;
-    }
-  } catch (err) {
-  }
-  el.dbPill.className = 'db-pill offline';
-  el.dbText.textContent = 'Aguardando MySQL';
-  return false;
-}
-
-async function carregarUsuarios() {
-  state.usuarios = await api('/api/usuarios');
-  if (!state.usuarioAtualId && state.usuarios.length > 0) {
-    state.usuarioAtualId = state.usuarios[0].id;
-  }
-  renderUsuariosSelect();
-}
-
-function renderUsuariosSelect() {
-  el.usuarioSelect.innerHTML = '';
-  state.usuarios.forEach((u) => {
-    const opt = document.createElement('option');
-    opt.value = u.id;
-    opt.textContent = `${u.nome} (${u.nivelAcesso})`;
-    if (u.id === state.usuarioAtualId) {
-      opt.selected = true;
-    }
-    el.usuarioSelect.appendChild(opt);
-  });
-
-  const atual = getUsuarioAtual();
-  if (atual) {
-    const modo = atual.podeAcessarPreVenda
-      ? 'Pré-Acesso VIP Liberado (Reserva + Confirmação Imediata)'
-      : 'Participante Padrão (Pré-Reserva no Pré-Acesso)';
-    el.userAccessBadge.textContent = `${atual.nome} • ${atual.organizacao} • ${modo}`;
+    el('authDbState').textContent = res.bancoConectado ? 'MySQL conectado' : 'MySQL indisponível';
+    el('footerDb').textContent = res.bancoConectado ? 'MYSQL — ONLINE' : 'MYSQL — OFFLINE';
+    return Boolean(res.bancoConectado);
+  } catch (e) {
+    el('authDbState').textContent = 'MySQL indisponível';
+    el('footerDb').textContent = 'MYSQL — OFFLINE';
+    return false;
   }
 }
 
-async function carregarTudo() {
+async function entrarComo(usuario, token) {
+  state.usuario = usuario;
+  if (token) localStorage.setItem('runpass.token', token);
+  el('authView').hidden = true;
+  el('appView').hidden = false;
+  atualizarSessao();
+  irPara(usuario.administrador ? 'admin' : 'corridas');
+  await carregarDados();
+  await carregarConta();
+}
+
+async function sair() {
+  try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch (e) { }
+  localStorage.removeItem('runpass.token');
+  state.usuario = null;
+  state.competicoes = [];
+  state.desejos = [];
+  state.inscricoes = [];
+  state.pagamentos = [];
+  state.emails = [];
+  el('appView').hidden = true;
+  el('authView').hidden = false;
+  el('loginSenha').value = '';
+  irPara('corridas');
+}
+
+async function carregarDados() {
+  if (!state.usuario) return;
   const params = new URLSearchParams();
-  if (state.usuarioAtualId) params.set('usuarioId', state.usuarioAtualId);
-  if (state.filtroCategoria !== 'TODAS') params.set('categoria', state.filtroCategoria);
-  if (state.filtroModalidade !== 'TODAS') params.set('modalidade', state.filtroModalidade);
-  if (state.filtroStatus !== 'TODOS') params.set('status', state.filtroStatus);
-  if (state.busca.trim()) params.set('busca', state.busca.trim());
+  params.set('usuarioId', String(state.usuario.id));
+  if (state.filtros.categoria !== 'TODAS') params.set('categoria', state.filtros.categoria);
+  if (state.filtros.modalidade !== 'TODAS') params.set('modalidade', state.filtros.modalidade);
+  if (state.filtros.status !== 'TODOS') params.set('status', state.filtros.status);
+  if (state.filtros.distancia !== 'TODAS') params.set('distancia', state.filtros.distancia);
+  if (state.filtros.busca.trim()) params.set('busca', state.filtros.busca.trim());
 
   const [competicoes, desejos, inscricoes] = await Promise.all([
     api(`/api/competicoes?${params.toString()}`),
-    state.usuarioAtualId ? api(`/api/desejos?usuarioId=${state.usuarioAtualId}`) : Promise.resolve([]),
-    state.usuarioAtualId ? api(`/api/inscricoes?usuarioId=${state.usuarioAtualId}`) : Promise.resolve([])
+    api(`/api/desejos?usuarioId=${state.usuario.id}`),
+    api(`/api/inscricoes?usuarioId=${state.usuario.id}`)
   ]);
 
   state.competicoes = competicoes;
   state.desejos = desejos;
   state.inscricoes = inscricoes;
+  renderTudo();
+}
 
-  atualizarKpis();
-  renderCompeticoes();
+async function carregarConta() {
+  if (!state.usuario) return;
+  const [usuario, pagamentos, emails] = await Promise.all([
+    api(`/api/usuarios/buscar?usuarioId=${state.usuario.id}`),
+    api(`/api/pagamentos?usuarioId=${state.usuario.id}`),
+    api(`/api/emails?usuarioId=${state.usuario.id}`)
+  ]);
+  state.usuario = usuario;
+  state.pagamentos = pagamentos;
+  state.emails = emails;
+  atualizarSessao();
+  preencherPerfil();
+  renderPagamentos();
+  renderEmails();
+}
+
+function renderTudo() {
+  renderKpis();
+  renderCorridas();
   renderDesejos();
-  renderReservas();
+  renderInscricoes();
+  if (state.usuario && state.usuario.administrador) {
+    renderAdmin();
+  }
 }
 
-function atualizarKpis() {
-  const preAcessoCount = state.competicoes.filter((c) => c.status === 'PRE_ACESSO').length;
-  const ativosCount = state.inscricoes.filter((i) => i.status !== 'CANCELADA').length;
-
-  el.kpiTotal.textContent = state.competicoes.length;
-  el.kpiPreAcesso.textContent = preAcessoCount;
-  el.kpiDesejos.textContent = state.desejos.length;
-  el.kpiPasses.textContent = ativosCount;
-
-  el.countExplorar.textContent = state.competicoes.length;
-  el.countDesejos.textContent = state.desejos.length;
-  el.countReservas.textContent = state.inscricoes.length;
+function renderKpis() {
+  const preAcesso = state.competicoes.filter((c) => c.status === 'PRE_ACESSO').length;
+  const ativas = state.inscricoes.filter((i) => i.status !== 'CANCELADA').length;
+  el('kpiCorridas').textContent = state.competicoes.length;
+  el('kpiPreAcesso').textContent = preAcesso;
+  el('kpiDesejos').textContent = state.desejos.length;
+  el('kpiInscricoes').textContent = ativas;
+  el('countCorridas').textContent = state.competicoes.length;
+  el('countDesejos').textContent = state.desejos.length;
+  el('countInscricoes').textContent = ativas;
 }
 
-function renderCompeticoes() {
+function renderCorridas() {
+  const grid = el('gridCorridas');
   if (state.competicoes.length === 0) {
-    el.gridCompeticoes.innerHTML = `
-      <div class="empty-state">
-        <strong>Nenhuma competição encontrada</strong>
-        Ajuste os filtros acima ou cadastre uma nova competição no botão "+ Nova Competição".
+    grid.innerHTML = `
+      <div class="empty-block">
+        <strong>Nenhuma prova nesse filtro</strong>
+        <span>Troque a categoria, a distância ou limpe a busca para ver o calendário completo.</span>
       </div>
     `;
     return;
   }
 
-  el.gridCompeticoes.innerHTML = state.competicoes.map((c) => {
-    const statusInfo = formatStatusCompeticao(c.status);
+  grid.innerHTML = state.competicoes.map((c, indice) => {
+    const status = statusCorrida(c.status);
     const pct = Math.min(100, Math.round((c.vagasReservadas / Math.max(1, c.vagasTotais)) * 100));
-    const fillClass = pct >= 100 ? 'full' : pct >= 75 ? 'warn' : '';
-    const ativa = c.inscricaoAtiva;
-    const wishClass = c.naListaDesejos ? 'active' : '';
-    const wishIcon = c.naListaDesejos ? '&#9829;' : '&#9825;';
-    const countdownHtml = c.status === 'PRE_ACESSO' && c.fimPreAcesso
-      ? `<div class="countdown-chip" data-countdown="${escapeHtml(c.fimPreAcesso)}">Calculando janela de pré-acesso...</div>`
+    const cheia = pct >= 100 || !c.possuiVagas;
+    const countdown = c.status === 'PRE_ACESSO' && c.fimPreAcesso
+      ? `<div class="countdown" data-countdown="${escapeAttr(c.fimPreAcesso)}">Calculando janela...</div>`
       : '';
+    const wish = state.usuario && !state.usuario.administrador
+      ? `<button class="wish-btn ${c.naListaDesejos ? 'on' : ''}" type="button" title="${c.naListaDesejos ? 'Remover das desejadas' : 'Salvar nas desejadas'}" onclick="alternarDesejo(${c.id}, ${c.naListaDesejos ? 'true' : 'false'})">${c.naListaDesejos ? '♥' : '♡'}</button>`
+      : '';
+    const ativa = c.inscricaoAtiva;
+    let acoes = '';
 
-    let actionButtons = '';
-    if (ativa) {
-      const insInfo = formatStatusInscricao(ativa.status);
-      actionButtons = `
-        <button class="btn btn-success btn-sm" onclick="irParaReservas()" type="button">
-          ${escapeHtml(insInfo.label)} (${escapeHtml(ativa.codigoReserva)})
-        </button>
+    if (state.usuario && state.usuario.administrador) {
+      acoes = `
+        <button class="btn btn-line btn-sm" onclick="abrirInscritos(${c.id})" type="button">Inscritos</button>
+        <button class="btn btn-ink btn-sm" onclick="abrirEditarCorrida(${c.id})" type="button">Editar</button>
       `;
-    } else if (c.status === 'LOTADA' || !c.possuiVagas) {
-      actionButtons = `
-        <button class="btn btn-ghost btn-sm" onclick="abrirModalReserva(${c.id}, 'PRE_ACESSO')" type="button">
-          Entrar na Lista de Espera
-        </button>
-      `;
+    } else if (ativa) {
+      acoes = `<button class="btn btn-success btn-sm" onclick="irPara('inscricoes')" type="button">${escapeHtml(statusInscricao(ativa.status).label)} · ${escapeHtml(ativa.codigoReserva)}</button>`;
+    } else if (cheia) {
+      acoes = `<button class="btn btn-line btn-sm" onclick="abrirReserva(${c.id}, 'PRE_ACESSO')" type="button">Entrar na lista de espera</button>`;
     } else {
-      actionButtons = `
-        <button class="btn btn-accent btn-sm" onclick="abrirModalReserva(${c.id}, 'PRE_ACESSO')" type="button">
-          Reservar Pré-Acesso
-        </button>
-        <button class="btn btn-primary btn-sm" onclick="abrirModalReserva(${c.id}, 'DIRETA')" type="button">
-          Já Reservar Vaga
-        </button>
+      acoes = `
+        <button class="btn btn-accent btn-sm" onclick="abrirReserva(${c.id}, 'PRE_ACESSO')" type="button">Pré-acesso</button>
+        <button class="btn btn-ink btn-sm" onclick="abrirReserva(${c.id}, 'DIRETA')" type="button">Inscrever-se</button>
       `;
     }
 
     return `
-      <article class="comp-card">
-        <div class="comp-top">
-          <div class="badges-row">
-            <span class="badge ${statusInfo.cls}">${escapeHtml(statusInfo.label)}</span>
-            <span class="badge badge-cat">${escapeHtml(c.categoria)}</span>
-            <span class="badge badge-mod">${escapeHtml(c.modalidade)}</span>
-          </div>
-          <button
-            class="wish-toggle ${wishClass}"
-            title="${c.naListaDesejos ? 'Gerenciar nos desejados' : 'Adicionar às competições desejadas'}"
-            onclick="toggleDesejo(${c.id}, ${Boolean(c.naListaDesejos)})"
-            type="button"
-          >${wishIcon}</button>
-        </div>
-
-        <h3 class="comp-title">${escapeHtml(c.titulo)}</h3>
-        <p class="comp-desc">${escapeHtml(c.descricao)}</p>
-
-        <div class="comp-meta">
-          <div class="meta-line"><span>Acesso</span><strong>${escapeHtml(c.localOuPlataforma)}</strong></div>
-          <div class="meta-line"><span>Data</span><strong>${escapeHtml(formatDate(c.dataEvento))}</strong></div>
-          <div class="meta-line"><span>Taxa</span><strong>${escapeHtml(formatCurrency(c.taxaInscricao))}</strong></div>
-        </div>
-
-        ${countdownHtml}
-
-        <div class="capacity-box">
-          <div class="capacity-header">
-            <span>Vagas ocupadas: ${c.vagasReservadas}/${c.vagasTotais}</span>
-            <span>${c.vagasRestantes} restantes</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill ${fillClass}" style="width: ${pct}%"></div>
+      <article class="race-card">
+        <div class="race-top">
+          <span class="race-index">PROVA ${String(indice + 1).padStart(2, '0')}</span>
+          <div class="race-top-right">
+            <span class="status-tag ${status.cls}">${escapeHtml(status.label)}</span>
+            ${wish}
           </div>
         </div>
-
-        <div class="card-actions">
-          ${actionButtons}
-          <button class="btn btn-ghost btn-sm" onclick="abrirDetalhes(${c.id})" type="button">Detalhes</button>
+        <div class="race-main">
+          <div class="race-copy">
+            <h3 class="race-title">${escapeHtml(c.titulo)}</h3>
+            <p class="race-desc">${escapeHtml(c.descricao)}</p>
+          </div>
+          <div class="race-distance">${escapeHtml(c.distancia)}</div>
+        </div>
+        <div class="race-meta">
+          <div class="meta-row"><span>Acesso</span><strong>${escapeHtml(c.localOuPlataforma)}</strong></div>
+          <div class="meta-row"><span>Data</span><strong>${escapeHtml(formatarData(c.dataEvento))}</strong></div>
+          <div class="meta-row"><span>Taxa</span><strong>${escapeHtml(formatarMoeda(c.taxaInscricao))}</strong></div>
+        </div>
+        ${countdown}
+        <div class="capacity">
+          <div class="capacity-head">
+            <span>${c.vagasReservadas}/${c.vagasTotais} vagas</span>
+            <span>${c.vagasRestantes} livres</span>
+          </div>
+          <div class="cap-track"><div class="cap-fill ${pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></div></div>
+        </div>
+        <div class="race-actions">
+          ${acoes}
+          <button class="btn btn-line btn-sm" onclick="abrirDetalhes(${c.id})" type="button">Detalhes</button>
         </div>
       </article>
     `;
@@ -290,95 +342,99 @@ function renderCompeticoes() {
 }
 
 function renderDesejos() {
+  const grid = el('gridDesejos');
   if (state.desejos.length === 0) {
-    el.gridDesejos.innerHTML = `
-      <div class="empty-state">
-        <strong>Sua lista de desejadas está vazia</strong>
-        Clique no coração em qualquer competição para listar suas competições desejadas e definir prioridades.
+    grid.innerHTML = `
+      <div class="empty-block">
+        <strong>Sua lista está vazia</strong>
+        <span>Use o coração nos cards de corrida para montar seu calendário pessoal.</span>
       </div>
     `;
     return;
   }
 
-  el.gridDesejos.innerHTML = state.desejos.map((d) => {
+  grid.innerHTML = state.desejos.map((d) => {
     const c = d.competicao;
-    const statusInfo = formatStatusCompeticao(c.status);
+    if (!c) return '';
+    const status = statusCorrida(c.status);
+    const pct = Math.min(100, Math.round((c.vagasReservadas / Math.max(1, c.vagasTotais)) * 100));
     return `
-      <article class="comp-card">
-        <div class="comp-top">
-          <div class="badges-row">
-            <span class="badge badge-cat">Prioridade ${escapeHtml(d.prioridade)}</span>
-            <span class="badge ${statusInfo.cls}">${escapeHtml(statusInfo.label)}</span>
+      <article class="race-card">
+        <div class="race-top">
+          <span class="wish-priority ${d.prioridade.toLowerCase()}">Prioridade ${escapeHtml(rotuloPrioridade(d.prioridade))}</span>
+          <div class="race-top-right">
+            <span class="status-tag ${status.cls}">${escapeHtml(status.label)}</span>
           </div>
+        </div>
+        <div class="race-main">
+          <div class="race-copy">
+            <h3 class="race-title">${escapeHtml(c.titulo)}</h3>
+            <p class="race-desc">${escapeHtml(c.descricao)}</p>
+          </div>
+          <div class="race-distance">${escapeHtml(c.distancia)}</div>
+        </div>
+        ${d.observacao ? `<div class="wish-note">${escapeHtml(d.observacao)}</div>` : ''}
+        <div class="race-meta">
+          <div class="meta-row"><span>Data</span><strong>${escapeHtml(formatarData(c.dataEvento))}</strong></div>
+          <div class="meta-row"><span>Local</span><strong>${escapeHtml(c.localOuPlataforma)}</strong></div>
+          <div class="meta-row"><span>Vagas</span><strong>${c.vagasRestantes} de ${c.vagasTotais}</strong></div>
+          <div class="meta-row"><span>Taxa</span><strong>${escapeHtml(formatarMoeda(c.taxaInscricao))}</strong></div>
+        </div>
+        <div class="capacity">
+          <div class="cap-track"><div class="cap-fill ${pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></div></div>
+        </div>
+        <div class="race-actions">
+          <button class="btn btn-accent btn-sm" onclick="abrirReserva(${c.id}, 'PRE_ACESSO')" type="button">Reservar pré-acesso</button>
+          <button class="btn btn-ink btn-sm" onclick="abrirReserva(${c.id}, 'DIRETA')" type="button">Inscrever-se</button>
           <button class="btn btn-danger btn-sm" onclick="removerDesejo(${c.id})" type="button">Remover</button>
-        </div>
-
-        <h3 class="comp-title">${escapeHtml(c.titulo)}</h3>
-        <p class="comp-desc">${escapeHtml(d.observacao || c.descricao)}</p>
-
-        <div class="comp-meta">
-          <div class="meta-line"><span>Modalidade</span><strong>${escapeHtml(c.resumoAcesso)}</strong></div>
-          <div class="meta-line"><span>Data</span><strong>${escapeHtml(formatDate(c.dataEvento))}</strong></div>
-          <div class="meta-line"><span>Vagas restantes</span><strong>${c.vagasRestantes} de ${c.vagasTotais}</strong></div>
-        </div>
-
-        <div class="card-actions">
-          <button class="btn btn-accent btn-sm" onclick="abrirModalReserva(${c.id}, 'PRE_ACESSO')" type="button">
-            Reservar Pré-Acesso
-          </button>
-          <button class="btn btn-primary btn-sm" onclick="abrirModalReserva(${c.id}, 'DIRETA')" type="button">
-            Já Reservar
-          </button>
         </div>
       </article>
     `;
   }).join('');
 }
 
-function renderReservas() {
+function renderInscricoes() {
+  const grid = el('gridInscricoes');
   if (state.inscricoes.length === 0) {
-    el.gridReservas.innerHTML = `
-      <div class="empty-state">
-        <strong>Nenhuma reserva registrada ainda</strong>
-        Escolha uma competição para reservar seu pré-acesso ou confirmar sua inscrição imediata.
+    grid.innerHTML = `
+      <div class="empty-block">
+        <strong>Nenhuma inscrição ainda</strong>
+        <span>Escolha uma prova e garanta sua vaga pelo pré-acesso ou pela inscrição direta.</span>
       </div>
     `;
     return;
   }
 
-  el.gridReservas.innerHTML = state.inscricoes.map((ins) => {
-    const c = ins.competicao;
-    const statusInfo = formatStatusInscricao(ins.status);
+  grid.innerHTML = state.inscricoes.map((ins) => {
+    const c = ins.competicao || {};
+    const status = statusInscricao(ins.status);
+    const pgto = statusPagamento(ins.statusPagamento);
     const podeConfirmar = ins.status === 'PRE_RESERVADA';
     const podeCancelar = ins.status !== 'CANCELADA';
-
     return `
-      <article class="ticket-card">
+      <article class="ticket">
         <div class="ticket-head">
           <div>
-            <span class="badge ${statusInfo.cls}">${escapeHtml(statusInfo.label)}</span>
-            <h3 class="comp-title" style="margin-top: 8px;">${escapeHtml(c.titulo)}</h3>
+            <span class="status-tag ${status.cls}">${escapeHtml(status.label)}</span>
+            <h3 class="ticket-title">${escapeHtml(c.titulo || 'Prova removida')}</h3>
           </div>
-          <span class="badge badge-mod">${escapeHtml(ins.tipoReserva)}</span>
+          <span class="tag-role">${ins.tipoReserva === 'DIRETA' ? 'Direta' : 'Pré-acesso'}</span>
         </div>
-
-        <div class="ticket-divider"></div>
-
+        <div class="ticket-perf"></div>
         <div class="ticket-body">
           <div class="ticket-code">${escapeHtml(ins.codigoReserva)}</div>
-
-          <div class="comp-meta">
-            <div class="meta-line"><span>Acesso</span><strong>${escapeHtml(c.resumoAcesso)}</strong></div>
-            <div class="meta-line"><span>Evento</span><strong>${escapeHtml(formatDate(c.dataEvento))}</strong></div>
-            <div class="meta-line"><span>Registrado em</span><strong>${escapeHtml(formatDate(ins.criadoEm))}</strong></div>
-            ${ins.expiraEm ? `<div class="meta-line"><span>Confirmar até</span><strong>${escapeHtml(formatDate(ins.expiraEm))}</strong></div>` : ''}
-            ${ins.observacao ? `<div class="meta-line"><span>Obs.</span><strong>${escapeHtml(ins.observacao)}</strong></div>` : ''}
+          <div class="ticket-meta">
+            <div class="meta-row"><span>Data da prova</span><strong>${escapeHtml(formatarData(c.dataEvento))}</strong></div>
+            <div class="meta-row"><span>Acesso</span><strong>${escapeHtml(c.localOuPlataforma || '—')}</strong></div>
+            <div class="meta-row"><span>Pagamento</span><strong>${escapeHtml(ins.metodoPagamento)}</strong></div>
+            <div class="meta-row"><span>Situação</span><strong>${escapeHtml(pgto.label)}</strong></div>
+            ${ins.expiraEm ? `<div class="meta-row"><span>Confirmar até</span><strong>${escapeHtml(formatarData(ins.expiraEm))}</strong></div>` : ''}
+            ${ins.observacao ? `<div class="meta-row"><span>Observação</span><strong>${escapeHtml(ins.observacao)}</strong></div>` : ''}
           </div>
-
-          <div class="card-actions">
-            ${podeConfirmar ? `<button class="btn btn-success btn-sm" onclick="confirmarReserva(${ins.id})" type="button">Confirmar Vaga</button>` : ''}
-            ${podeCancelar ? `<button class="btn btn-danger btn-sm" onclick="cancelarReserva(${ins.id})" type="button">Cancelar</button>` : ''}
-          </div>
+        </div>
+        <div class="ticket-actions">
+          ${podeConfirmar ? `<button class="btn btn-success btn-sm" onclick="abrirConfirmacao(${ins.id})" type="button">Confirmar vaga</button>` : ''}
+          ${podeCancelar ? `<button class="btn btn-danger btn-sm" onclick="cancelarInscricao(${ins.id})" type="button">Cancelar</button>` : ''}
         </div>
       </article>
     `;
@@ -398,404 +454,915 @@ function atualizarCountdowns() {
     const horas = Math.floor((diff % 86400000) / 3600000);
     const mins = Math.floor((diff % 3600000) / 60000);
     const segs = Math.floor((diff % 60000) / 1000);
-    node.textContent = `Pré-acesso encerra em ${dias}d ${String(horas).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(segs).padStart(2, '0')}s`;
+    node.textContent = `Pré-acesso fecha em ${dias}d ${String(horas).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(segs).padStart(2, '0')}s`;
   });
 }
 
-function abrirModal(titulo, html) {
-  el.modalTitle.textContent = titulo;
-  el.modalBody.innerHTML = html;
-  el.modalBackdrop.classList.add('open');
+function abrirModal(titulo, corpo, kicker = 'RUNPASS') {
+  el('modalKicker').textContent = kicker;
+  el('modalTitle').textContent = titulo;
+  el('modalBody').innerHTML = corpo;
+  el('modalBackdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
 }
 
 function fecharModal() {
-  el.modalBackdrop.classList.remove('open');
+  el('modalBackdrop').classList.remove('open');
+  document.body.style.overflow = '';
 }
 
-window.irParaReservas = function () {
-  ativarAba('reservas');
+function detalhesCorrida(c) {
+  const status = statusCorrida(c.status);
+  return `
+    <div class="race-top" style="padding:0 0 10px;border-bottom:1.5px solid var(--ink);margin-bottom:12px;">
+      <span class="status-tag ${status.cls}">${escapeHtml(status.label)}</span>
+      <span class="tag-role">${escapeHtml(c.categoria)} · ${escapeHtml(c.modalidade)}</span>
+    </div>
+    <p>${escapeHtml(c.descricao)}</p>
+    <div class="race-meta">
+      <div class="meta-row"><span>Distância</span><strong>${escapeHtml(c.distancia)}</strong></div>
+      <div class="meta-row"><span>Organizador</span><strong>${escapeHtml(c.organizador)}</strong></div>
+      <div class="meta-row"><span>Acesso</span><strong>${escapeHtml(c.resumoAcesso)}</strong></div>
+      <div class="meta-row"><span>Data da prova</span><strong>${escapeHtml(formatarData(c.dataEvento))}</strong></div>
+      <div class="meta-row"><span>Início do pré-acesso</span><strong>${escapeHtml(formatarData(c.inicioPreAcesso))}</strong></div>
+      <div class="meta-row"><span>Fim do pré-acesso</span><strong>${escapeHtml(formatarData(c.fimPreAcesso))}</strong></div>
+      <div class="meta-row"><span>Vagas</span><strong>${c.vagasReservadas} ocupadas · ${c.vagasRestantes} livres de ${c.vagasTotais}</strong></div>
+      <div class="meta-row"><span>Taxa</span><strong>${escapeHtml(formatarMoeda(c.taxaInscricao))}</strong></div>
+    </div>
+  `;
+}
+
+window.abrirDetalhes = function (competicaoId) {
+  const c = state.competicoes.find((item) => item.id === competicaoId);
+  if (!c) return;
+  abrirModal(c.titulo, detalhesCorrida(c), 'FICHA DA PROVA');
 };
 
-window.toggleDesejo = function (competicaoId, jaEstaNaLista) {
-  if (jaEstaNaLista) {
+window.irPara = irPara;
+
+function listaPagamentosHtml() {
+  if (state.pagamentos.length === 0) {
+    return '';
+  }
+  return `
+    <div class="pick-list">
+      ${state.pagamentos.map((p) => `
+        <label class="pick-item">
+          <input type="radio" name="pagamentoEscolhido" value="${p.id}" ${p.principal ? 'checked' : ''}>
+          <span>
+            <strong>${escapeHtml(p.resumo)}</strong>
+            <span>${escapeHtml(rotuloPagamento(p.tipo))}${p.principal ? ' · principal' : ''}</span>
+          </span>
+        </label>
+      `).join('')}
+    </div>
+  `;
+}
+
+window.abrirReserva = function (competicaoId, tipoInicial) {
+  const c = state.competicoes.find((item) => item.id === competicaoId)
+    || state.desejos.map((d) => d.competicao).find((item) => item && item.id === competicaoId);
+  if (!c) return;
+
+  const paga = Number(c.taxaInscricao) > 0;
+  const cheia = !c.possuiVagas;
+  const semPagamento = paga && state.pagamentos.length === 0;
+  const avisoPagamento = semPagamento
+    ? `<div class="notice">Você ainda não cadastrou uma forma de pagamento. <a onclick="fecharModal(); irPara('perfil');">Cadastrar no perfil</a> para confirmar provas pagas. A pré-reserva pode ser feita agora e paga depois.</div>`
+    : '';
+
+  const tipoSelect = cheia
+    ? `<input type="hidden" id="reservaTipo" value="PRE_ACESSO"><p class="danger-text">Prova lotada. Sua solicitação entrará na lista de espera.</p>`
+    : `<div class="field">
+        <label for="reservaTipo">Como deseja reservar</label>
+        <select id="reservaTipo" onchange="atualizarFormReserva(${paga ? 'true' : 'false'})">
+          <option value="PRE_ACESSO" ${tipoInicial === 'PRE_ACESSO' ? 'selected' : ''}>Pré-acesso — seguro a vaga por 3 dias</option>
+          <option value="DIRETA" ${tipoInicial === 'DIRETA' ? 'selected' : ''}>Inscrição direta — vaga confirmada agora</option>
+        </select>
+      </div>`;
+
+  abrirModal('Garantir vaga', `
+    <div class="race-meta">
+      <div class="meta-row"><span>Prova</span><strong>${escapeHtml(c.titulo)}</strong></div>
+      <div class="meta-row"><span>Data</span><strong>${escapeHtml(formatarData(c.dataEvento))}</strong></div>
+      <div class="meta-row"><span>Vagas livres</span><strong>${c.vagasRestantes} de ${c.vagasTotais}</strong></div>
+      <div class="meta-row"><span>Taxa</span><strong>${escapeHtml(formatarMoeda(c.taxaInscricao))}</strong></div>
+    </div>
+    <form class="modal-form" id="formReserva">
+      ${tipoSelect}
+      <div id="reservaPagamentoBloco">
+        <span class="mini-title">Forma de pagamento</span>
+        ${avisoPagamento}
+        ${listaPagamentosHtml()}
+      </div>
+      <div class="field">
+        <label for="reservaObs">Observação ou nome da equipe</label>
+        <input id="reservaObs" type="text" placeholder="Opcional">
+      </div>
+      <button class="btn btn-accent" type="submit" id="btnReservaSubmit">${tipoInicial === 'DIRETA' ? 'Confirmar inscrição' : 'Reservar pré-acesso'}</button>
+    </form>
+  `, 'RESERVA DE VAGA');
+
+  atualizarFormReserva(paga);
+
+  el('formReserva').onsubmit = async (evento) => {
+    evento.preventDefault();
+    const tipo = el('reservaTipo').value;
+    const escolhido = document.querySelector('input[name="pagamentoEscolhido"]:checked');
+    const metodoId = escolhido ? Number(escolhido.value) : 0;
+    if (tipo === 'DIRETA' && paga && !metodoId) {
+      showToast('Cadastre uma forma de pagamento no perfil para inscrição direta.', 'error');
+      return;
+    }
+    try {
+      const criada = await api('/api/inscricoes/reservar', {
+        method: 'POST',
+        body: JSON.stringify({
+          usuarioId: state.usuario.id,
+          competicaoId,
+          tipoReserva: tipo,
+          metodoPagamentoId: metodoId,
+          observacao: el('reservaObs').value
+        })
+      });
+      fecharModal();
+      showToast(`Reserva registrada: ${criada.codigoReserva}`);
+      await carregarDados();
+      irPara('inscricoes');
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  };
+};
+
+window.atualizarFormReserva = function (paga) {
+  const tipo = el('reservaTipo');
+  const bloco = el('reservaPagamentoBloco');
+  const botao = el('btnReservaSubmit');
+  if (!tipo || !bloco || !botao) return;
+  const direta = tipo.value === 'DIRETA';
+  bloco.hidden = !(direta && paga);
+  botao.textContent = direta ? 'Confirmar inscrição' : 'Reservar pré-acesso';
+};
+
+window.abrirConfirmacao = function (inscricaoId) {
+  const ins = state.inscricoes.find((item) => item.id === inscricaoId);
+  if (!ins) return;
+  const c = ins.competicao || {};
+  const paga = Number(c.taxaInscricao) > 0;
+  const semPagamento = paga && state.pagamentos.length === 0;
+
+  abrirModal('Confirmar vaga', `
+    <div class="race-meta">
+      <div class="meta-row"><span>Prova</span><strong>${escapeHtml(c.titulo || '—')}</strong></div>
+      <div class="meta-row"><span>Código</span><strong>${escapeHtml(ins.codigoReserva)}</strong></div>
+      <div class="meta-row"><span>Taxa</span><strong>${escapeHtml(formatarMoeda(c.taxaInscricao))}</strong></div>
+    </div>
+    ${semPagamento
+      ? `<div class="notice">Cadastre uma forma de pagamento para concluir. <a onclick="fecharModal(); irPara('perfil');">Abrir perfil</a></div>`
+      : paga
+        ? `<span class="mini-title">Cobrar em</span>${listaPagamentosHtml()}`
+        : `<p>Sua prova é gratuita. A confirmação é imediata.</p>`}
+    <div class="inline-actions">
+      <button class="btn btn-success" id="btnConfirmarVaga" type="button">Confirmar definitivamente</button>
+      <button class="btn btn-line" type="button" onclick="fecharModal()">Voltar</button>
+    </div>
+  `, 'PRÉ-RESERVA');
+
+  el('btnConfirmarVaga').onclick = async () => {
+    const escolhido = document.querySelector('input[name="pagamentoEscolhido"]:checked');
+    const metodoId = escolhido ? Number(escolhido.value) : 0;
+    if (paga && !metodoId) {
+      showToast('Escolha ou cadastre uma forma de pagamento.', 'error');
+      return;
+    }
+    try {
+      const confirmada = await api('/api/inscricoes/confirmar', {
+        method: 'POST',
+        body: JSON.stringify({ inscricaoId, usuarioId: state.usuario.id, metodoPagamentoId: metodoId })
+      });
+      fecharModal();
+      showToast(`Vaga confirmada: ${confirmada.codigoReserva}`);
+      await carregarDados();
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  };
+};
+
+window.cancelarInscricao = async function (inscricaoId) {
+  if (!window.confirm('Cancelar esta inscrição? A vaga volta para o sistema.')) return;
+  try {
+    await api('/api/inscricoes/cancelar', {
+      method: 'POST',
+      body: JSON.stringify({ inscricaoId, usuarioId: state.usuario.id })
+    });
+    showToast('Inscrição cancelada e vaga devolvida.');
+    await carregarDados();
+  } catch (erro) {
+    showToast(erro.message, 'error');
+  }
+};
+
+window.alternarDesejo = function (competicaoId, jaSalvo) {
+  if (jaSalvo) {
     removerDesejo(competicaoId);
     return;
   }
   const c = state.competicoes.find((item) => item.id === competicaoId);
-  abrirModal(`Salvar em Desejadas`, `
-    <p style="color: var(--text-muted); font-size: 0.9rem;">
-      Competição: <strong style="color: var(--text);">${escapeHtml(c ? c.titulo : '')}</strong>
-    </p>
-    <form id="formDesejo" style="display: grid; gap: 12px;">
-      <div class="form-field">
+  abrirModal('Salvar nas desejadas', `
+    <p>${escapeHtml(c ? c.titulo : '')}</p>
+    <form class="modal-form" id="formDesejo">
+      <div class="field">
         <label for="desejoPrioridade">Prioridade</label>
         <select id="desejoPrioridade">
-          <option value="ALTA">Alta Prioridade</option>
-          <option value="MEDIA" selected>Média Prioridade</option>
-          <option value="BAIXA">Baixa Prioridade</option>
+          <option value="ALTA">Alta</option>
+          <option value="MEDIA" selected>Média</option>
+          <option value="BAIXA">Baixa</option>
         </select>
       </div>
-      <div class="form-field">
-        <label for="desejoObs">Observação pessoal</label>
-        <input id="desejoObs" type="text" placeholder="Ex.: Montar equipe com colegas da turma">
+      <div class="field">
+        <label for="desejoObs">Observação</label>
+        <input id="desejoObs" type="text" placeholder="Meta de tempo, equipe, transporte...">
       </div>
-      <button class="btn btn-primary" type="submit">Adicionar à Lista de Desejadas</button>
+      <button class="btn btn-ink" type="submit">Adicionar à lista</button>
     </form>
-  `);
+  `, 'PLANEJAMENTO');
 
-  document.getElementById('formDesejo').onsubmit = async (e) => {
-    e.preventDefault();
+  el('formDesejo').onsubmit = async (evento) => {
+    evento.preventDefault();
     try {
       await api('/api/desejos', {
         method: 'POST',
         body: JSON.stringify({
-          usuarioId: state.usuarioAtualId,
+          usuarioId: state.usuario.id,
           competicaoId,
-          prioridade: document.getElementById('desejoPrioridade').value,
-          observacao: document.getElementById('desejoObs').value
+          prioridade: el('desejoPrioridade').value,
+          observacao: el('desejoObs').value
         })
       });
       fecharModal();
-      showToast('Competição adicionada à sua lista de desejadas.');
-      await carregarTudo();
-    } catch (err) {
-      showToast(err.message, 'error');
+      showToast('Prova adicionada à sua lista.');
+      await carregarDados();
+    } catch (erro) {
+      showToast(erro.message, 'error');
     }
   };
 };
 
 window.removerDesejo = async function (competicaoId) {
   try {
-    await api(`/api/desejos?usuarioId=${state.usuarioAtualId}&competicaoId=${competicaoId}`, {
-      method: 'DELETE'
-    });
-    showToast('Competição removida da lista de desejadas.');
-    await carregarTudo();
-  } catch (err) {
-    showToast(err.message, 'error');
+    await api(`/api/desejos?usuarioId=${state.usuario.id}&competicaoId=${competicaoId}`, { method: 'DELETE' });
+    showToast('Prova removida da lista.');
+    await carregarDados();
+  } catch (erro) {
+    showToast(erro.message, 'error');
   }
 };
 
-window.abrirModalReserva = function (competicaoId, tipoInicial) {
-  const c = state.competicoes.find((item) => item.id === competicaoId)
-    || (state.desejos.find((d) => d.competicaoId === competicaoId) || {}).competicao;
-  if (!c) return;
+function preencherPerfil() {
+  const u = state.usuario;
+  if (!u) return;
+  el('perfilNome').value = u.nome || '';
+  el('perfilEmail').value = u.email || '';
+  el('perfilTelefone').value = u.telefone || '';
+  el('perfilCidade').value = u.cidade || '';
+  el('perfilClube').value = u.clubeAssessoria || '';
+  el('perfilCamiseta').value = u.tamanhoCamiseta || 'M';
+  el('emailPrincipal').value = u.email || '';
+  el('emailNotificacoes').value = u.emailNotificacoes || '';
+  el('notifPreAcesso').checked = Boolean(u.notifPreAcesso);
+  el('notifConfirmacao').checked = Boolean(u.notifConfirmacao);
+  el('notifLembrete').checked = Boolean(u.notifLembrete);
+}
 
-  abrirModal('Reservar Vaga na Competição', `
-    <div class="comp-meta">
-      <div class="meta-line"><span>Competição</span><strong>${escapeHtml(c.titulo)}</strong></div>
-      <div class="meta-line"><span>Acesso</span><strong>${escapeHtml(c.resumoAcesso)}</strong></div>
-      <div class="meta-line"><span>Vagas restantes</span><strong>${c.vagasRestantes} de ${c.vagasTotais}</strong></div>
-      <div class="meta-line"><span>Taxa</span><strong>${escapeHtml(formatCurrency(c.taxaInscricao))}</strong></div>
+function renderEmails() {
+  const lista = el('emailLogList');
+  if (state.emails.length === 0) {
+    lista.innerHTML = '<div class="pay-empty">Nenhum envio registrado ainda.</div>';
+    return;
+  }
+  lista.innerHTML = state.emails.map((mail) => `
+    <div class="mail-item">
+      <strong>${escapeHtml(mail.assunto)}</strong>
+      <span>${escapeHtml(formatarData(mail.enviadoEm))} → ${escapeHtml(mail.destinatario)}</span>
     </div>
-    <form id="formReserva" style="display: grid; gap: 12px;">
-      <div class="form-field">
-        <label for="reservaTipo">Modalidade de Reserva</label>
-        <select id="reservaTipo">
-          <option value="PRE_ACESSO" ${tipoInicial === 'PRE_ACESSO' ? 'selected' : ''}>Pré-Acesso (Pré-reserva com prazo de confirmação)</option>
-          <option value="DIRETA" ${tipoInicial === 'DIRETA' ? 'selected' : ''}>Já Reservar / Confirmação Direta</option>
+  `).join('');
+}
+
+function renderPagamentos() {
+  const lista = el('pagamentosList');
+  if (state.pagamentos.length === 0) {
+    lista.innerHTML = '<div class="pay-empty">Nenhuma forma cadastrada. Necessária apenas para provas pagas.</div>';
+    return;
+  }
+  lista.innerHTML = state.pagamentos.map((p) => `
+    <div class="pay-item ${p.principal ? 'principal' : ''}">
+      <div class="pay-info">
+        <strong>${escapeHtml(p.resumo)}</strong>
+        <span>${escapeHtml(rotuloPagamento(p.tipo))}${p.principal ? ' · principal' : ''}</span>
+      </div>
+      <div class="pay-actions">
+        ${p.principal ? '' : `<button class="btn btn-line btn-sm" onclick="definirPrincipal(${p.id})" type="button">Principal</button>`}
+        <button class="btn btn-danger btn-sm" onclick="removerPagamento(${p.id})" type="button">Remover</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.definirPrincipal = async function (metodoId) {
+  try {
+    await api('/api/pagamentos/principal', {
+      method: 'POST',
+      body: JSON.stringify({ usuarioId: state.usuario.id, metodoId })
+    });
+    showToast('Forma principal atualizada.');
+    await carregarConta();
+  } catch (erro) {
+    showToast(erro.message, 'error');
+  }
+};
+
+window.removerPagamento = async function (metodoId) {
+  if (!window.confirm('Remover esta forma de pagamento?')) return;
+  try {
+    await api(`/api/pagamentos?usuarioId=${state.usuario.id}&metodoId=${metodoId}`, { method: 'DELETE' });
+    showToast('Forma de pagamento removida.');
+    await carregarConta();
+  } catch (erro) {
+    showToast(erro.message, 'error');
+  }
+};
+
+window.atualizarCamposPagamento = function () {
+  const tipo = el('pagTipo').value;
+  el('pagCamposCartao').hidden = tipo !== 'CARTAO_CREDITO';
+  el('pagCamposPix').hidden = tipo !== 'PIX';
+  el('pagCamposBoleto').hidden = tipo !== 'BOLETO';
+};
+
+function abrirNovoPagamento() {
+  abrirModal('Nova forma de pagamento', `
+    <form class="modal-form" id="formPagamento">
+      <div class="field">
+        <label for="pagTipo">Tipo</label>
+        <select id="pagTipo" onchange="atualizarCamposPagamento()">
+          <option value="PIX">PIX</option>
+          <option value="CARTAO_CREDITO">Cartão de crédito</option>
+          <option value="BOLETO">Boleto</option>
         </select>
       </div>
-      <div class="form-field">
-        <label for="reservaObs">Observação / Nome da Equipe (opcional)</label>
-        <input id="reservaObs" type="text" placeholder="Ex.: Participação individual ou equipe ADS-2026">
+      <div class="field">
+        <label for="pagApelido">Apelido</label>
+        <input id="pagApelido" type="text" required placeholder="Ex.: PIX Nubank">
       </div>
-      <button class="btn btn-primary" type="submit">Confirmar Solicitação</button>
+      <div id="pagCamposCartao" hidden>
+        <div class="field">
+          <label for="pagNumero">Número do cartão</label>
+          <input id="pagNumero" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000">
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="pagBandeira">Bandeira</label>
+            <select id="pagBandeira">
+              <option value="Visa">Visa</option>
+              <option value="Mastercard">Mastercard</option>
+              <option value="Elo">Elo</option>
+              <option value="American Express">American Express</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pagTitular">Titular</label>
+            <input id="pagTitular" type="text" placeholder="Como está no cartão">
+          </div>
+        </div>
+      </div>
+      <div id="pagCamposPix" hidden>
+        <div class="field">
+          <label for="pagChavePix">Chave PIX</label>
+          <input id="pagChavePix" type="text" placeholder="E-mail, telefone ou chave aleatória">
+        </div>
+      </div>
+      <div id="pagCamposBoleto" hidden>
+        <p class="danger-text">O boleto será emitido no momento da confirmação da vaga.</p>
+      </div>
+      <label class="switch-line">
+        <input id="pagPrincipal" type="checkbox">
+        <span>Definir como forma principal</span>
+      </label>
+      <button class="btn btn-ink" type="submit">Salvar forma de pagamento</button>
     </form>
-  `);
+  `, 'PAGAMENTO');
 
-  document.getElementById('formReserva').onsubmit = async (e) => {
-    e.preventDefault();
+  atualizarCamposPagamento();
+
+  el('formPagamento').onsubmit = async (evento) => {
+    evento.preventDefault();
+    const tipo = el('pagTipo').value;
     try {
-      const criada = await api('/api/inscricoes/reservar', {
+      await api('/api/pagamentos', {
         method: 'POST',
         body: JSON.stringify({
-          usuarioId: state.usuarioAtualId,
-          competicaoId,
-          tipoReserva: document.getElementById('reservaTipo').value,
-          observacao: document.getElementById('reservaObs').value
+          usuarioId: state.usuario.id,
+          tipo,
+          apelido: el('pagApelido').value,
+          numeroCartao: tipo === 'CARTAO_CREDITO' ? el('pagNumero').value : '',
+          bandeira: tipo === 'CARTAO_CREDITO' ? el('pagBandeira').value : '',
+          titular: tipo === 'CARTAO_CREDITO' ? el('pagTitular').value : '',
+          chavePix: tipo === 'PIX' ? el('pagChavePix').value : '',
+          principal: el('pagPrincipal').checked
         })
       });
       fecharModal();
-      showToast(`Solicitação registrada! Código: ${criada.codigoReserva}`);
-      await carregarTudo();
-      ativarAba('reservas');
-    } catch (err) {
-      showToast(err.message, 'error');
+      showToast('Forma de pagamento adicionada.');
+      await carregarConta();
+    } catch (erro) {
+      showToast(erro.message, 'error');
     }
   };
-};
+}
 
-window.confirmarReserva = async function (inscricaoId) {
+function renderAdmin() {
+  const competicoes = state.competicoes;
+  const reservas = competicoes.reduce((soma, c) => soma + c.vagasReservadas, 0);
+  const vagas = competicoes.reduce((soma, c) => soma + c.vagasTotais, 0);
+  const receita = competicoes.reduce((soma, c) => soma + (c.vagasReservadas * Number(c.taxaInscricao)), 0);
+  const ocupacao = vagas > 0 ? Math.round((reservas / vagas) * 100) : 0;
+
+  el('admCorridas').textContent = competicoes.length;
+  el('admReservas').textContent = reservas;
+  el('admReceita').textContent = receita.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  el('admOcupacao').textContent = `${ocupacao}%`;
+
+  const corpo = el('adminTableBody');
+  if (competicoes.length === 0) {
+    corpo.innerHTML = '<tr><td colspan="6"><div class="pay-empty">Nenhuma corrida publicada.</div></td></tr>';
+    return;
+  }
+
+  corpo.innerHTML = competicoes.map((c) => {
+    const status = statusCorrida(c.status);
+    const pct = Math.min(100, Math.round((c.vagasReservadas / Math.max(1, c.vagasTotais)) * 100));
+    return `
+      <tr>
+        <td>
+          <div class="row-title">${escapeHtml(c.titulo)}</div>
+          <div class="row-sub">${escapeHtml(c.distancia)} · ${escapeHtml(c.categoria)} · ${escapeHtml(c.cidade || c.localOuPlataforma)}</div>
+        </td>
+        <td>${escapeHtml(formatarDataCurta(c.dataEvento))}</td>
+        <td><span class="status-tag ${status.cls}">${escapeHtml(status.label)}</span></td>
+        <td class="occ-cell">
+          <div class="row-sub">${c.vagasReservadas}/${c.vagasTotais}</div>
+          <div class="cap-track"><div class="cap-fill ${pct >= 90 ? 'warn' : ''}" style="width:${pct}%"></div></div>
+        </td>
+        <td>${escapeHtml(formatarMoeda(c.taxaInscricao))}</td>
+        <td>
+          <div class="table-actions">
+            <button class="btn btn-line btn-sm" onclick="abrirInscritos(${c.id})" type="button">Inscritos</button>
+            <button class="btn btn-line btn-sm" onclick="abrirEditarCorrida(${c.id})" type="button">Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="excluirCorrida(${c.id})" type="button">Excluir</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.abrirInscritos = async function (competicaoId) {
   try {
-    const res = await api('/api/inscricoes/confirmar', {
-      method: 'POST',
-      body: JSON.stringify({ inscricaoId, usuarioId: state.usuarioAtualId })
-    });
-    showToast(`Vaga confirmada definitivamente (${res.codigoReserva}).`);
-    await carregarTudo();
-  } catch (err) {
-    showToast(err.message, 'error');
+    const lista = await api(`/api/inscricoes/competicao?adminUsuarioId=${state.usuario.id}&competicaoId=${competicaoId}`);
+    const c = state.competicoes.find((item) => item.id === competicaoId);
+    const ativos = lista.filter((i) => i.status !== 'CANCELADA');
+    const conteudo = lista.length === 0
+      ? '<div class="pay-empty">Nenhuma inscrição registrada nesta prova.</div>'
+      : `<div class="row-sub" style="margin-bottom:10px;">${ativos.length} ativas de ${lista.length} registros</div>` +
+        lista.map((ins) => {
+          const st = statusInscricao(ins.status);
+          const pg = statusPagamento(ins.statusPagamento);
+          return `
+            <div class="pay-item" style="align-items:flex-start;">
+              <div class="pay-info">
+                <strong>${escapeHtml(ins.nomeParticipante || 'Participante')}</strong>
+                <span>${escapeHtml(ins.emailParticipante || '')}</span>
+                <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+                  <span class="status-tag ${st.cls}">${escapeHtml(st.label)}</span>
+                  <span class="status-tag ${pg.cls}">${escapeHtml(pg.label)}</span>
+                </div>
+                <div class="row-sub" style="margin-top:6px;">${escapeHtml(ins.codigoReserva)} · ${escapeHtml(ins.metodoPagamento)}</div>
+              </div>
+              ${ins.status === 'CANCELADA' ? '' : `<button class="btn btn-danger btn-sm" onclick="cancelarInscrito(${ins.id}, ${competicaoId})" type="button">Cancelar</button>`}
+            </div>
+          `;
+        }).join('');
+    abrirModal(c ? `Inscritos — ${c.titulo}` : 'Inscritos', conteudo, 'ORGANIZAÇÃO');
+  } catch (erro) {
+    showToast(erro.message, 'error');
   }
 };
 
-window.cancelarReserva = async function (inscricaoId) {
+window.cancelarInscrito = async function (inscricaoId, competicaoId) {
+  if (!window.confirm('Cancelar a inscrição deste participante?')) return;
   try {
     await api('/api/inscricoes/cancelar', {
       method: 'POST',
-      body: JSON.stringify({ inscricaoId, usuarioId: state.usuarioAtualId })
+      body: JSON.stringify({ inscricaoId, usuarioId: state.usuario.id })
     });
-    showToast('Reserva cancelada e vaga devolvida ao sistema.');
-    await carregarTudo();
-  } catch (err) {
-    showToast(err.message, 'error');
+    showToast('Inscrição cancelada pelo organizador.');
+    await carregarDados();
+    await abrirInscritos(competicaoId);
+  } catch (erro) {
+    showToast(erro.message, 'error');
   }
 };
 
-window.abrirDetalhes = function (competicaoId) {
-  const c = state.competicoes.find((item) => item.id === competicaoId);
-  if (!c) return;
-  const statusInfo = formatStatusCompeticao(c.status);
-  abrirModal(c.titulo, `
-    <div class="badges-row">
-      <span class="badge ${statusInfo.cls}">${escapeHtml(statusInfo.label)}</span>
-      <span class="badge badge-cat">${escapeHtml(c.categoria)}</span>
-      <span class="badge badge-mod">${escapeHtml(c.modalidade)}</span>
-    </div>
-    <p style="color: #cbd5e1; font-size: 0.94rem;">${escapeHtml(c.descricao)}</p>
-    <div class="comp-meta">
-      <div class="meta-line"><span>Organizador</span><strong>${escapeHtml(c.organizador)}</strong></div>
-      <div class="meta-line"><span>Acesso</span><strong>${escapeHtml(c.resumoAcesso)}</strong></div>
-      <div class="meta-line"><span>Início Pré-Acesso</span><strong>${escapeHtml(formatDate(c.inicioPreAcesso))}</strong></div>
-      <div class="meta-line"><span>Fim Pré-Acesso</span><strong>${escapeHtml(formatDate(c.fimPreAcesso))}</strong></div>
-      <div class="meta-line"><span>Data do Evento</span><strong>${escapeHtml(formatDate(c.dataEvento))}</strong></div>
-      <div class="meta-line"><span>Vagas</span><strong>${c.vagasRestantes} livres de ${c.vagasTotais}</strong></div>
-      <div class="meta-line"><span>Taxa</span><strong>${escapeHtml(formatCurrency(c.taxaInscricao))}</strong></div>
-    </div>
-  `);
-};
+function abrirFormCorrida(c) {
+  const agora = new Date();
+  const daqui30 = new Date(Date.now() + 30 * 86400000);
+  const daqui14 = new Date(Date.now() + 14 * 86400000);
+  const padrao = {
+    titulo: '',
+    distancia: '5K',
+    categoria: 'RUA',
+    modalidade: 'PRESENCIAL',
+    descricao: '',
+    localOuPlataforma: '',
+    detalheAcesso: '',
+    cidade: 'São Paulo - SP',
+    dataEvento: dataLocalInput(daqui30),
+    inicioPreAcesso: dataLocalInput(agora),
+    fimPreAcesso: dataLocalInput(daqui14),
+    vagasTotais: 100,
+    taxaInscricao: 0,
+    status: 'PRE_ACESSO',
+    organizador: 'RunPass Eventos'
+  };
+  const d = c ? {
+    titulo: c.titulo,
+    distancia: c.distancia,
+    categoria: c.categoria,
+    modalidade: c.modalidade,
+    descricao: c.descricao,
+    localOuPlataforma: c.localOuPlataforma,
+    detalheAcesso: c.detalheAcesso,
+    cidade: c.cidade,
+    dataEvento: valorInputData(c.dataEvento),
+    inicioPreAcesso: valorInputData(c.inicioPreAcesso),
+    fimPreAcesso: valorInputData(c.fimPreAcesso),
+    vagasTotais: c.vagasTotais,
+    taxaInscricao: Number(c.taxaInscricao || 0),
+    status: c.status,
+    organizador: c.organizador
+  } : padrao;
 
-function abrirModalNovoUsuario() {
-  abrirModal('Cadastrar Novo Participante', `
-    <form id="formUsuario" style="display: grid; gap: 12px;">
-      <div class="form-field">
-        <label for="usrNome">Nome completo</label>
-        <input id="usrNome" type="text" required placeholder="Ex.: João Pedro">
-      </div>
-      <div class="form-field">
-        <label for="usrEmail">E-mail</label>
-        <input id="usrEmail" type="email" required placeholder="joao@faculdade.edu.br">
+  abrirModal(c ? 'Editar corrida' : 'Publicar corrida', `
+    <form class="modal-form" id="formCorrida">
+      <div class="field">
+        <label for="compTitulo">Título da prova</label>
+        <input id="compTitulo" type="text" required value="${escapeAttr(d.titulo)}" placeholder="Ex.: Night Run Ibirapuera 10K">
       </div>
       <div class="form-row">
-        <div class="form-field">
-          <label for="usrOrg">Turma / Equipe</label>
-          <input id="usrOrg" type="text" placeholder="ADS 2026.2">
-        </div>
-        <div class="form-field">
-          <label for="usrNivel">Nível de Acesso</label>
-          <select id="usrNivel">
-            <option value="VIP_PRE_ACESSO">VIP Pré-Acesso</option>
-            <option value="PARTICIPANTE">Participante Padrão</option>
-            <option value="ORGANIZADOR">Organizador</option>
+        <div class="field">
+          <label for="compDistancia">Distância</label>
+          <select id="compDistancia">
+            ${['5K', '10K', '15K', '21K', '42K'].map((x) => `<option value="${x}" ${d.distancia === x ? 'selected' : ''}>${x}</option>`).join('')}
           </select>
         </div>
-      </div>
-      <button class="btn btn-primary" type="submit">Criar e Selecionar Perfil</button>
-    </form>
-  `);
-
-  document.getElementById('formUsuario').onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const criado = await api('/api/usuarios', {
-        method: 'POST',
-        body: JSON.stringify({
-          nome: document.getElementById('usrNome').value,
-          email: document.getElementById('usrEmail').value,
-          organizacao: document.getElementById('usrOrg').value,
-          nivelAcesso: document.getElementById('usrNivel').value
-        })
-      });
-      state.usuarioAtualId = criado.id;
-      fecharModal();
-      showToast(`Perfil ${criado.nome} criado e selecionado.`);
-      await carregarUsuarios();
-      await carregarTudo();
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  };
-}
-
-function abrirModalNovaCompeticao() {
-  const agoraMais30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16);
-  const agora = new Date().toISOString().slice(0, 16);
-  const fimPre = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 16);
-
-  abrirModal('Cadastrar Nova Competição', `
-    <form id="formCompeticao" style="display: grid; gap: 12px;">
-      <div class="form-field">
-        <label for="compTitulo">Título</label>
-        <input id="compTitulo" type="text" required placeholder="Ex.: Torneio Acadêmico de Java POO">
-      </div>
-      <div class="form-row">
-        <div class="form-field">
+        <div class="field">
           <label for="compCategoria">Categoria</label>
           <select id="compCategoria">
-            <option value="PROGRAMACAO">Programação</option>
-            <option value="ESPORTS">E-Sports</option>
-            <option value="HACKATHON">Hackathon</option>
-            <option value="ROBOTICA">Robótica</option>
-            <option value="XADREZ">Xadrez</option>
+            ${[['RUA', 'Rua'], ['TRAIL', 'Trail'], ['NOTURNA', 'Noturna'], ['VIRTUAL', 'Virtual'], ['UNIVERSITARIA', 'Universitária']].map(([v, t]) => `<option value="${v}" ${d.categoria === v ? 'selected' : ''}>${t}</option>`).join('')}
           </select>
         </div>
-        <div class="form-field">
+      </div>
+      <div class="form-row">
+        <div class="field">
           <label for="compModalidade">Modalidade</label>
           <select id="compModalidade">
-            <option value="PRESENCIAL">Presencial</option>
-            <option value="ONLINE">Online</option>
+            <option value="PRESENCIAL" ${d.modalidade === 'PRESENCIAL' ? 'selected' : ''}>Presencial</option>
+            <option value="ONLINE" ${d.modalidade === 'ONLINE' ? 'selected' : ''}>Online</option>
           </select>
         </div>
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label for="compLocal">Local ou Plataforma</label>
-          <input id="compLocal" type="text" required placeholder="Auditório / Discord">
-        </div>
-        <div class="form-field">
-          <label for="compDetalhe">Sala / Servidor</label>
-          <input id="compDetalhe" type="text" required placeholder="Lab 03 / Servidor BR">
-        </div>
-      </div>
-      <div class="form-field">
-        <label for="compDesc">Descrição</label>
-        <textarea id="compDesc" rows="2" required placeholder="Resumo das regras e objetivos..."></textarea>
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label for="compData">Data do Evento</label>
-          <input id="compData" type="datetime-local" value="${agoraMais30}" required>
-        </div>
-        <div class="form-field">
-          <label for="compStatus">Fase Atual</label>
+        <div class="field">
+          <label for="compStatus">Fase</label>
           <select id="compStatus">
-            <option value="PRE_ACESSO">Pré-Acesso</option>
-            <option value="INSCRICOES_ABERTAS">Inscrições Abertas</option>
+            <option value="PRE_ACESSO" ${d.status === 'PRE_ACESSO' ? 'selected' : ''}>Pré-acesso</option>
+            <option value="INSCRICOES_ABERTAS" ${d.status === 'INSCRICOES_ABERTAS' ? 'selected' : ''}>Inscrições abertas</option>
+            <option value="LOTADA" ${d.status === 'LOTADA' ? 'selected' : ''}>Lotada</option>
+            <option value="ENCERRADA" ${d.status === 'ENCERRADA' ? 'selected' : ''}>Encerrada</option>
           </select>
         </div>
       </div>
+      <div class="field">
+        <label for="compDesc">Descrição</label>
+        <textarea id="compDesc" required placeholder="Percurso, kit, hidratação, premiação...">${escapeHtml(d.descricao)}</textarea>
+      </div>
       <div class="form-row">
-        <div class="form-field">
-          <label for="compInicioPre">Início Pré-Acesso</label>
-          <input id="compInicioPre" type="datetime-local" value="${agora}">
+        <div class="field">
+          <label for="compLocal">Local ou plataforma</label>
+          <input id="compLocal" type="text" required value="${escapeAttr(d.localOuPlataforma)}" placeholder="Parque Ibirapuera">
         </div>
-        <div class="form-field">
-          <label for="compFimPre">Fim Pré-Acesso</label>
-          <input id="compFimPre" type="datetime-local" value="${fimPre}">
+        <div class="field">
+          <label for="compDetalhe">Detalhe de acesso</label>
+          <input id="compDetalhe" type="text" required value="${escapeAttr(d.detalheAcesso)}" placeholder="Portão 10">
         </div>
       </div>
       <div class="form-row">
-        <div class="form-field">
-          <label for="compVagas">Vagas Totais</label>
-          <input id="compVagas" type="number" min="1" value="30" required>
+        <div class="field">
+          <label for="compCidade">Cidade</label>
+          <input id="compCidade" type="text" value="${escapeAttr(d.cidade)}">
         </div>
-        <div class="form-field">
+        <div class="field">
+          <label for="compOrganizador">Organizador</label>
+          <input id="compOrganizador" type="text" value="${escapeAttr(d.organizador)}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="compData">Data da prova</label>
+          <input id="compData" type="datetime-local" required value="${escapeAttr(d.dataEvento)}">
+        </div>
+        <div class="field">
           <label for="compTaxa">Taxa (R$)</label>
-          <input id="compTaxa" type="number" min="0" step="0.01" value="0.00">
+          <input id="compTaxa" type="number" min="0" step="0.01" value="${escapeAttr(d.taxaInscricao)}">
         </div>
       </div>
-      <div class="form-field">
-        <label for="compOrg">Organizador</label>
-        <input id="compOrg" type="text" value="Coordenação ADS 2026.2">
+      <div class="form-row">
+        <div class="field">
+          <label for="compInicioPre">Início do pré-acesso</label>
+          <input id="compInicioPre" type="datetime-local" value="${escapeAttr(d.inicioPreAcesso)}">
+        </div>
+        <div class="field">
+          <label for="compFimPre">Fim do pré-acesso</label>
+          <input id="compFimPre" type="datetime-local" value="${escapeAttr(d.fimPreAcesso)}">
+        </div>
       </div>
-      <button class="btn btn-primary" type="submit">Publicar Competição</button>
+      <div class="field">
+        <label for="compVagas">Vagas totais</label>
+        <input id="compVagas" type="number" min="1" required value="${escapeAttr(d.vagasTotais)}">
+      </div>
+      <button class="btn btn-accent" type="submit">${c ? 'Salvar alterações' : 'Publicar corrida'}</button>
     </form>
-  `);
+  `, c ? 'EDITAR PROVA' : 'ORGANIZAÇÃO');
 
-  document.getElementById('formCompeticao').onsubmit = async (e) => {
-    e.preventDefault();
+  el('formCorrida').onsubmit = async (evento) => {
+    evento.preventDefault();
+    const corpo = {
+      adminUsuarioId: state.usuario.id,
+      competicaoId: c ? c.id : 0,
+      titulo: el('compTitulo').value,
+      distancia: el('compDistancia').value,
+      categoria: el('compCategoria').value,
+      modalidade: el('compModalidade').value,
+      descricao: el('compDesc').value,
+      localOuPlataforma: el('compLocal').value,
+      detalheAcesso: el('compDetalhe').value,
+      cidade: el('compCidade').value,
+      organizador: el('compOrganizador').value,
+      dataEvento: el('compData').value,
+      inicioPreAcesso: el('compInicioPre').value,
+      fimPreAcesso: el('compFimPre').value,
+      vagasTotais: Number(el('compVagas').value),
+      taxaInscricao: Number(el('compTaxa').value),
+      status: el('compStatus').value
+    };
     try {
-      await api('/api/competicoes', {
+      await api(c ? '/api/competicoes/atualizar' : '/api/competicoes', {
         method: 'POST',
-        body: JSON.stringify({
-          titulo: document.getElementById('compTitulo').value,
-          categoria: document.getElementById('compCategoria').value,
-          modalidade: document.getElementById('compModalidade').value,
-          localOuPlataforma: document.getElementById('compLocal').value,
-          detalheAcesso: document.getElementById('compDetalhe').value,
-          descricao: document.getElementById('compDesc').value,
-          dataEvento: document.getElementById('compData').value,
-          inicioPreAcesso: document.getElementById('compInicioPre').value,
-          fimPreAcesso: document.getElementById('compFimPre').value,
-          vagasTotais: Number(document.getElementById('compVagas').value),
-          taxaInscricao: Number(document.getElementById('compTaxa').value),
-          status: document.getElementById('compStatus').value,
-          organizador: document.getElementById('compOrg').value
-        })
+        body: JSON.stringify(corpo)
       });
       fecharModal();
-      showToast('Nova competição publicada no MySQL.');
-      await carregarTudo();
-    } catch (err) {
-      showToast(err.message, 'error');
+      showToast(c ? 'Corrida atualizada.' : 'Corrida publicada.');
+      await carregarDados();
+    } catch (erro) {
+      showToast(erro.message, 'error');
     }
   };
 }
 
-function ativarAba(nome) {
-  state.abaAtiva = nome;
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === nome);
-  });
-  document.querySelectorAll('.tab-panel').forEach((panel) => {
-    panel.classList.toggle('active', panel.id === `panel-${nome}`);
-  });
+window.abrirEditarCorrida = function (competicaoId) {
+  const c = state.competicoes.find((item) => item.id === competicaoId);
+  if (!c) return;
+  abrirFormCorrida(c);
+};
+
+function abrirNovaCorrida() {
+  abrirFormCorrida(null);
 }
 
-function registrarEventos() {
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => ativarAba(btn.dataset.tab));
-  });
+window.excluirCorrida = async function (competicaoId) {
+  const c = state.competicoes.find((item) => item.id === competicaoId);
+  if (!c) return;
+  if (!window.confirm(`Excluir a corrida "${c.titulo}"? Todas as inscrições serão removidas.`)) return;
+  try {
+    await api(`/api/competicoes?adminUsuarioId=${state.usuario.id}&competicaoId=${competicaoId}`, { method: 'DELETE' });
+    showToast('Corrida excluída.');
+    await carregarDados();
+  } catch (erro) {
+    showToast(erro.message, 'error');
+  }
+};
 
-  document.querySelectorAll('.chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
-      state.filtroCategoria = chip.dataset.cat;
-      carregarTudo().catch((err) => showToast(err.message, 'error'));
+function registrarEventos() {
+  document.querySelectorAll('.auth-tab').forEach((botao) => {
+    botao.addEventListener('click', () => {
+      document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('active', b === botao));
+      const login = botao.dataset.authtab === 'login';
+      el('loginForm').hidden = !login;
+      el('registerForm').hidden = login;
     });
   });
 
-  el.usuarioSelect.addEventListener('change', (e) => {
-    state.usuarioAtualId = Number(e.target.value);
-    renderUsuariosSelect();
-    carregarTudo().catch((err) => showToast(err.message, 'error'));
+  document.querySelectorAll('.demo-btn').forEach((botao) => {
+    botao.addEventListener('click', () => {
+      if (botao.dataset.demo === 'admin') {
+        el('loginEmail').value = 'admin@runpass.com.br';
+        el('loginSenha').value = 'admin123';
+        el('demoHint').textContent = 'Organizador: admin@runpass.com.br / admin123';
+      } else {
+        el('loginEmail').value = 'yan@runpass.com.br';
+        el('loginSenha').value = '123456';
+        el('demoHint').textContent = 'Corredor: yan@runpass.com.br / 123456';
+      }
+    });
   });
 
-  el.filtroModalidade.addEventListener('change', (e) => {
-    state.filtroModalidade = e.target.value;
-    carregarTudo().catch((err) => showToast(err.message, 'error'));
+  el('loginForm').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      const sessao = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: el('loginEmail').value, senha: el('loginSenha').value })
+      });
+      const usuario = sessao.usuario;
+      showToast(`Bem-vindo, ${usuario.nome}.`);
+      await entrarComo(usuario, sessao.token);
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
   });
 
-  el.filtroStatus.addEventListener('change', (e) => {
-    state.filtroStatus = e.target.value;
-    carregarTudo().catch((err) => showToast(err.message, 'error'));
+  el('registerForm').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      await api('/api/usuarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          nome: el('regNome').value,
+          email: el('regEmail').value,
+          senha: el('regSenha').value,
+          telefone: el('regTelefone').value,
+          cidade: el('regCidade').value,
+          clubeAssessoria: el('regClube').value,
+          tamanhoCamiseta: el('regCamiseta').value
+        })
+      });
+      const sessao = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: el('regEmail').value, senha: el('regSenha').value })
+      });
+      showToast('Conta criada. Bom treino!');
+      await entrarComo(sessao.usuario, sessao.token);
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
   });
 
-  let buscaTimer;
-  el.buscaInput.addEventListener('input', (e) => {
-    clearTimeout(buscaTimer);
-    buscaTimer = setTimeout(() => {
-      state.busca = e.target.value;
-      carregarTudo().catch((err) => showToast(err.message, 'error'));
-    }, 250);
+  document.querySelectorAll('.nav-btn').forEach((botao) => {
+    botao.addEventListener('click', () => irPara(botao.dataset.view));
   });
 
-  document.getElementById('btnNovoUsuario').addEventListener('click', abrirModalNovoUsuario);
-  document.getElementById('btnNovaCompeticao').addEventListener('click', abrirModalNovaCompeticao);
-  document.getElementById('modalClose').addEventListener('click', fecharModal);
-  el.modalBackdrop.addEventListener('click', (e) => {
-    if (e.target === el.modalBackdrop) fecharModal();
+  el('btnSair').addEventListener('click', sair);
+
+  document.querySelectorAll('.chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === chip));
+      state.filtros.categoria = chip.dataset.cat;
+      carregarDados().catch((erro) => showToast(erro.message, 'error'));
+    });
+  });
+
+  el('filtroModalidade').addEventListener('change', (evento) => {
+    state.filtros.modalidade = evento.target.value;
+    carregarDados().catch((erro) => showToast(erro.message, 'error'));
+  });
+
+  el('filtroStatus').addEventListener('change', (evento) => {
+    state.filtros.status = evento.target.value;
+    carregarDados().catch((erro) => showToast(erro.message, 'error'));
+  });
+
+  el('filtroDistancia').addEventListener('change', (evento) => {
+    state.filtros.distancia = evento.target.value;
+    carregarDados().catch((erro) => showToast(erro.message, 'error'));
+  });
+
+  let timerBusca;
+  el('buscaInput').addEventListener('input', (evento) => {
+    clearTimeout(timerBusca);
+    timerBusca = setTimeout(() => {
+      state.filtros.busca = evento.target.value;
+      carregarDados().catch((erro) => showToast(erro.message, 'error'));
+    }, 260);
+  });
+
+  el('btnLimparFiltros').addEventListener('click', () => {
+    state.filtros = { categoria: 'TODAS', modalidade: 'TODAS', status: 'TODOS', distancia: 'TODAS', busca: '' };
+    el('buscaInput').value = '';
+    el('filtroModalidade').value = 'TODAS';
+    el('filtroStatus').value = 'TODOS';
+    el('filtroDistancia').value = 'TODAS';
+    document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.dataset.cat === 'TODAS'));
+    carregarDados().catch((erro) => showToast(erro.message, 'error'));
+  });
+
+  el('formPerfil').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      const atualizado = await api('/api/usuarios/perfil', {
+        method: 'POST',
+        body: JSON.stringify({
+          usuarioId: state.usuario.id,
+          nome: el('perfilNome').value,
+          telefone: el('perfilTelefone').value,
+          cidade: el('perfilCidade').value,
+          clubeAssessoria: el('perfilClube').value,
+          tamanhoCamiseta: el('perfilCamiseta').value
+        })
+      });
+      state.usuario = atualizado;
+      preencherPerfil();
+      atualizarSessao();
+      showToast('Dados pessoais atualizados.');
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  });
+
+  el('formEmail').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      const atualizado = await api('/api/usuarios/email', {
+        method: 'POST',
+        body: JSON.stringify({
+          usuarioId: state.usuario.id,
+          emailPrincipal: el('emailPrincipal').value,
+          emailNotificacoes: el('emailNotificacoes').value,
+          notifPreAcesso: el('notifPreAcesso').checked,
+          notifConfirmacao: el('notifConfirmacao').checked,
+          notifLembrete: el('notifLembrete').checked
+        })
+      });
+      state.usuario = atualizado;
+      preencherPerfil();
+      atualizarSessao();
+      showToast('Configurações de e-mail salvas.');
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  });
+
+  el('btnTesteEmail').addEventListener('click', async () => {
+    try {
+      const enviado = await api('/api/emails/teste', {
+        method: 'POST',
+        body: JSON.stringify({ usuarioId: state.usuario.id })
+      });
+      state.emails.unshift(enviado);
+      renderEmails();
+      showToast(`E-mail de teste registrado para ${enviado.destinatario}.`);
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  });
+
+  el('formSenha').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      await api('/api/usuarios/senha', {
+        method: 'POST',
+        body: JSON.stringify({
+          usuarioId: state.usuario.id,
+          senhaAtual: el('senhaAtual').value,
+          novaSenha: el('novaSenha').value
+        })
+      });
+      el('senhaAtual').value = '';
+      el('novaSenha').value = '';
+      showToast('Senha alterada.');
+    } catch (erro) {
+      showToast(erro.message, 'error');
+    }
+  });
+
+  el('btnNovoPagamento').addEventListener('click', abrirNovoPagamento);
+  el('btnNovaCorrida').addEventListener('click', abrirNovaCorrida);
+  el('modalClose').addEventListener('click', fecharModal);
+  el('modalBackdrop').addEventListener('click', (evento) => {
+    if (evento.target === el('modalBackdrop')) fecharModal();
+  });
+
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape') fecharModal();
   });
 
   setInterval(atualizarCountdowns, 1000);
@@ -803,22 +1370,18 @@ function registrarEventos() {
 
 async function iniciar() {
   registrarEventos();
-  const dbOk = await verificarHealth();
-  if (!dbOk) {
-    showToast('MySQL indisponível. Inicie o MySQL e importe database/schema.sql.', 'error');
-    el.gridCompeticoes.innerHTML = `
-      <div class="empty-state">
-        <strong>Banco de dados MySQL não conectado</strong>
-        Abra o MySQL Workbench, execute o script <code>database/schema.sql</code>, configure <code>config/database.properties</code> e recarregue esta página.
-      </div>
-    `;
+  const banco = await verificarBanco();
+  if (!banco) {
+    showToast('MySQL desconectado. Inicie o servidor e importe database/schema.sql.', 'error');
     return;
   }
+  const token = localStorage.getItem('runpass.token');
+  if (!token) return;
   try {
-    await carregarUsuarios();
-    await carregarTudo();
-  } catch (err) {
-    showToast(err.message, 'error');
+    const usuario = await api('/api/auth/sessao');
+    await entrarComo(usuario, token);
+  } catch (erro) {
+    localStorage.removeItem('runpass.token');
   }
 }
 
