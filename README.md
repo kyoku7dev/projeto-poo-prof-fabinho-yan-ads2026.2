@@ -16,6 +16,5 @@ Projeto acadêmico de Programação Orientada a Objetos (POO) — ADS 2026.2 (Pr
    - Abra e execute o arquivo `database/schema.sql` para criar o banco `sistema_competicoes`, as tabelas e os dados iniciais.
    - Se o seu MySQL usar senha ou porta diferente de `3306`, edite `config/database.properties`.
 
-2. **Compilar e rodar o sistema:**
-   - Execute `run.bat` (ou execute `compile.bat` e depois `java -cp "out;lib\mysql-connector-j-8.4.0.jar" com.competicoes.Main`).
-   - Acesse `http://localhost:8080` no navegador.
+2. **Compilar e rodar o sistema (1 clique):**
+   - Execute `run.bat` (ele inicia o MySQL local se ainda não estiver ativo, compila o Java e abre `http://localhost:8080` automaticamente).
