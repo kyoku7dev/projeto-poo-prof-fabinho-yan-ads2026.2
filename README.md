@@ -1,20 +1,111 @@
-# ArenaPass — Sistema de Inscrição e Pré-Acesso em Competições
+# RunPass — Inscrições e pré-acesso em corridas
 
-Projeto acadêmico de Programação Orientada a Objetos (POO) — ADS 2026.2 (Prof. Fabinho).
+Projeto acadêmico de Programação Orientada a Objetos — ADS 2026.2 (Prof. Fabinho).
+
+Sistema local de inscrição em corridas com dois perfis de acesso: **corredor** (visualiza provas, monta lista de desejadas, reserva pré-acesso e confirma inscrição) e **organizador** (publica e edita corridas, acompanha ocupação, consulta inscritos e cancela vagas).
+
+## O que o sistema faz
+
+### Área do corredor
+- Login e cadastro com e-mail e senha.
+- Catálogo de corridas com busca, filtros por categoria, modalidade, status e distância.
+- Lista de desejadas com prioridade (alta, média, baixa) e observações pessoais.
+- Reserva de pré-acesso com prazo de 3 dias ou inscrição direta com vaga confirmada.
+- Lista de espera automática quando a prova está lotada.
+- Confirmação da pré-reserva com cobrança na forma de pagamento escolhida.
+- Cancelamento devolvendo a vaga ao sistema.
+- Perfil com telefone, cidade, clube, tamanho de camiseta e troca de senha.
+- Configuração de e-mail principal, e-mail de notificações e preferências de aviso.
+- Cadastro de PIX, cartão de crédito e boleto, com forma principal.
+- Histórico de e-mails disparados pelo sistema.
+
+### Área do organizador
+- Painel com provas publicadas, vagas reservadas, receita potencial e ocupação média.
+- Cadastro e edição de corridas com vagas, taxa, datas, período de pré-acesso e modalidade.
+- Exclusão de corridas.
+- Consulta de inscritos por prova com status de inscrição e pagamento.
+- Cancelamento de inscrições em nome do participante.
+- Acesso restrito validado no backend para todas as operações de administração.
+
+## Contas de demonstração
+
+| Perfil | E-mail | Senha |
+| --- | --- | --- |
+| Organizador | `admin@runpass.com.br` | `admin123` |
+| Corredor | `yan@runpass.com.br` | `123456` |
+| Corredor | `marina@runpass.com.br` | `123456` |
+
+O cadastro público cria apenas contas de corredor. O perfil de organizador é definido no banco de dados.
 
 ## Arquitetura
 
-- **Backend (100% Java puro):** `com.sun.net.httpserver.HttpServer` + JDBC (`mysql-connector-j-8.4.0.jar`), estruturado em camadas (`model`, `exception`, `dao`, `service`, `http`, `config`, `util`).
-- **Conceitos de POO aplicados:** abstração (`EntidadeBase`, `Competicao`), interfaces (`Reservavel`), herança e polimorfismo (`CompeticaoPresencial` e `CompeticaoOnline`), encapsulamento, enums de domínio e exceções personalizadas.
-- **Banco de Dados:** MySQL local via script `database/schema.sql`.
-- **Frontend:** HTML, CSS e JavaScript dinâmico servido diretamente pelo servidor Java em `http://localhost:8080`.
+- **Backend 100% Java puro:** `com.sun.net.httpserver.HttpServer` e JDBC, sem frameworks.
+- **Organização em camadas:** `model`, `exception`, `dao`, `service`, `http`, `config` e `util`.
+- **POO aplicada:** abstração (`EntidadeBase`, `Competicao`), interface (`Reservavel`), herança e polimorfismo (`CompeticaoPresencial` e `CompeticaoOnline`), encapsulamento, enums de domínio e exceções personalizadas.
+- **Regras de negócio:** validações, controle de vagas, lista de espera, permissões de organizador e geração de códigos de reserva.
+- **Persistência:** MySQL 8 com transações, `SELECT ... FOR UPDATE` e `ON DELETE CASCADE`.
+- **Frontend:** HTML, CSS e JavaScript servidos pelo próprio servidor Java, com visual editorial inspirado em pôsteres de corrida.
 
-## Como executar localmente
+## Banco de dados
 
-1. **Banco de dados (MySQL Workbench):**
-   - Abra o **MySQL Workbench** conectado ao seu servidor MySQL local.
-   - Abra e execute o arquivo `database/schema.sql` para criar o banco `sistema_competicoes`, as tabelas e os dados iniciais.
-   - Se o seu MySQL usar senha ou porta diferente de `3306`, edite `config/database.properties`.
+O script `database/schema.sql` cria o banco `runpass` com as tabelas:
 
-2. **Compilar e rodar o sistema (1 clique):**
-   - Execute `run.bat` (ele inicia o MySQL local se ainda não estiver ativo, compila o Java e abre `http://localhost:8080` automaticamente).
+- `usuarios`
+- `metodos_pagamento`
+- `competicoes`
+- `lista_desejos`
+- `inscricoes`
+- `logs_email`
+
+O script também insere três contas, formas de pagamento, seis corridas, desejos, inscrições e um e-mail de exemplo.
+
+## Como executar
+
+### Opção rápida no Windows
+
+1. Confirme que o MySQL 8.4 está instalado em `C:\Program Files\MySQL\MySQL Server 8.4`.
+2. Dê duplo clique em `run.bat`.
+3. O script inicia o MySQL local se necessário, compila o Java, abre o navegador e sobe o servidor em `http://localhost:8080`.
+
+### Passo a passo manual
+
+1. Abra o MySQL Workbench e conecte em `127.0.0.1:3306`.
+2. Execute `database/schema.sql` por completo. Isso recria o banco `runpass` com os dados iniciais.
+3. Se o seu MySQL usar outra porta, usuário ou senha, ajuste `config/database.properties`.
+4. Compile com `compile.bat` e inicie com `run.bat`, ou execute:
+
+```bat
+javac -encoding UTF-8 -cp "lib\mysql-connector-j-8.4.0.jar" -d out @sources.txt
+java -cp "out;lib\mysql-connector-j-8.4.0.jar" com.competicoes.Main
+```
+
+5. Acesse `http://localhost:8080`.
+
+## Configuração
+
+`config/database.properties`:
+
+```properties
+db.host=localhost
+db.port=3306
+db.name=runpass
+db.user=root
+db.password=
+server.port=8080
+```
+
+Também é possível usar as variáveis de ambiente `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `SERVER_PORT`.
+
+## Requisitos
+
+- JDK 21
+- MySQL Server 8.4
+- Driver `lib/mysql-connector-j-8.4.0.jar` incluído no projeto
+- MySQL Workbench para inspecionar o banco
+
+## Observações do projeto
+
+- O sistema roda apenas localmente, sem deploy.
+- As senhas são armazenadas em texto simples por se tratar de um trabalho acadêmico local. Em produção seria usado hash com salt.
+- O código-fonte foi escrito sem comentários, conforme combinado para a entrega da faculdade.
+- Repositório: https://github.com/kyoku7dev/projeto-poo-prof-fabinho-yan-ads2026.2
