@@ -124,3 +124,4 @@ O host `smtp.gmail.com` e a porta `587` já estão configurados como padrão. O 
 - As senhas são armazenadas em texto simples por se tratar de um trabalho acadêmico local. Em produção seria usado hash com salt.
 - O código-fonte foi escrito sem comentários, conforme combinado para a entrega da faculdade.
 - Repositório: https://github.com/kyoku7dev/projeto-poo-prof-fabinho-yan-ads2026.2
+- Utilização do Open Code para commits automáticos!
